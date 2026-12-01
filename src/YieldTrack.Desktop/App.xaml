@@ -1,0 +1,84 @@
+﻿<Application x:Class="YieldTrack.Desktop.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:YieldTrack.Desktop.Converters"
+             xmlns:vm="clr-namespace:YieldTrack.Desktop.ViewModels"
+             xmlns:views="clr-namespace:YieldTrack.Desktop.Views">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Resources/Theme.Light.xaml" />
+                <ResourceDictionary Source="Resources/Theme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+            <conv:InverseBooleanConverter x:Key="InverseBool" />
+            <conv:InverseBooleanToVisibilityConverter x:Key="InverseBoolToVisibility" />
+            <conv:NullToVisibilityConverter x:Key="NullToVisibility" />
+            <conv:NotNullConverter x:Key="NotNull" />
+            <conv:StringToVisibilityConverter x:Key="StringToVisibility" />
+
+            <DataTemplate DataType="{x:Type vm:OwnerOption}">
+                <TextBlock Text="{Binding Name}" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:KindOption}">
+                <TextBlock Text="{Binding Name}" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:CutOption}">
+                <TextBlock Text="{Binding Name}" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:StorageOption}">
+                <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:ExpiryFilterOption}">
+                <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:StorageFilterOption}">
+                <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:PeriodOption}">
+                <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:KindFilterOption}">
+                <TextBlock Text="{Binding Name}" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:UnitOption}">
+                <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:InspectionOption}">
+                <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:RuleKindOption}">
+                <TextBlock Text="{Binding Name}" />
+            </DataTemplate>
+
+            <DataTemplate DataType="{x:Type vm:DashboardViewModel}">
+                <views:DashboardView />
+            </DataTemplate>
+
+            <DataTemplate DataType="{x:Type vm:OwnersViewModel}">
+                <views:OwnersView />
+            </DataTemplate>
+
+            <DataTemplate DataType="{x:Type vm:BatchesViewModel}">
+                <views:BatchesView />
+            </DataTemplate>
+
+            <DataTemplate DataType="{x:Type vm:BatchDetailViewModel}">
+                <views:BatchDetailView />
+            </DataTemplate>
+
+            <DataTemplate DataType="{x:Type vm:ExpiryViewModel}">
+                <views:ExpiryView />
+            </DataTemplate>
+
+            <DataTemplate DataType="{x:Type vm:AnalyticsViewModel}">
+                <views:AnalyticsView />
+            </DataTemplate>
+
+            <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
+                <views:SettingsView />
+            </DataTemplate>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

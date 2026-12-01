@@ -1,0 +1,23 @@
+{
+	"nodes":[
+		{"id":"core","type":"text","text":"**YieldTrack.Core**\nDomain only\nEntities + yield, expiry,\nnumbering, stage logic\n16 files · 422 lines","x":0,"y":80,"width":280,"height":150,"color":"4"},
+		{"id":"data","type":"text","text":"**YieldTrack.Data**\nEF Core 8 + SQLite\nAppDbContext, paths,\nseeding, schema upgrade\n6 files · 785 lines","x":380,"y":80,"width":280,"height":150,"color":"2"},
+		{"id":"desktop","type":"text","text":"**YieldTrack.Desktop**\nWPF · MVVM\n6 views · 8 view models\nservices, themes, PDF reports\n50 files · 9,445 lines","x":760,"y":80,"width":300,"height":150,"color":"1"},
+		{"id":"libs","type":"text","text":"**NuGet**\nCommunityToolkit.Mvvm\nLiveCharts2\nQuestPDF","x":1160,"y":80,"width":240,"height":150,"color":"3"},
+		{"id":"db","type":"text","text":"**SQLite**\n%LOCALAPPDATA%\\YieldTrack\\yieldtrack.db\nlocal, single user","x":380,"y":320,"width":280,"height":100,"color":"6"},
+		{"id":"tests","type":"text","text":"**YieldTrack.Tests**\n43 passing · 0 failing\nCore + Data + linked ThemeSchedule","x":0,"y":320,"width":280,"height":100,"color":"5"},
+		{"id":"deepdives","type":"text","text":"**Deep dives**","x":0,"y":520,"width":180,"height":60},
+		{"id":"system-overview","type":"file","file":"Architecture/System Overview.md","x":0,"y":600,"width":300,"height":110},
+		{"id":"data-model","type":"file","file":"Architecture/Data Model.md","x":340,"y":600,"width":300,"height":110},
+		{"id":"batch-workflow","type":"file","file":"Architecture/Batch Workflow.md","x":680,"y":600,"width":300,"height":110},
+		{"id":"yield-expiry","type":"file","file":"Architecture/Yield and Expiry.md","x":1020,"y":600,"width":300,"height":110}
+	],
+	"edges":[
+		{"id":"e-core-data","fromNode":"core","fromSide":"right","toNode":"data","toSide":"left","label":"domain types"},
+		{"id":"e-data-desktop","fromNode":"data","fromSide":"right","toNode":"desktop","toSide":"left","label":"AppDbContext"},
+		{"id":"e-data-db","fromNode":"data","fromSide":"bottom","toNode":"db","toSide":"top","label":"EF Core"},
+		{"id":"e-desktop-libs","fromNode":"desktop","fromSide":"right","toNode":"libs","toSide":"left","label":"uses"},
+		{"id":"e-tests-core","fromNode":"tests","fromSide":"top","toNode":"core","toSide":"bottom","label":"unit tests"},
+		{"id":"e-tests-data","fromNode":"tests","fromSide":"right","toNode":"data","toSide":"bottom","label":"upgrade test"}
+	]
+}

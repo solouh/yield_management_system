@@ -1,0 +1,211 @@
+﻿<Window x:Class="YieldTrack.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="YieldTrack"
+        Width="1400"
+        Height="880"
+        MinWidth="1120"
+        MinHeight="700"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BgBrush}"
+        FontFamily="{StaticResource AppFont}"
+        Foreground="{DynamicResource TextBrush}">
+    <Window.InputBindings>
+        <KeyBinding Key="B" Modifiers="Control" Command="{Binding ToggleNavCommand}" />
+    </Window.InputBindings>
+
+    <Grid Background="{DynamicResource BgBrush}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Retractable side navigation -->
+        <Border Grid.Column="0"
+                Background="{DynamicResource SidebarBrush}"
+                ClipToBounds="True">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Width" Value="248" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsNavCollapsed}" Value="True">
+                            <DataTrigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetProperty="Width"
+                                                         To="76"
+                                                         Duration="0:0:0.22">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseInOut" />
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </DataTrigger.EnterActions>
+                            <DataTrigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetProperty="Width"
+                                                         To="248"
+                                                         Duration="0:0:0.22">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseInOut" />
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </DataTrigger.ExitActions>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Brand -->
+                <Grid Grid.Row="0" Margin="20,22,16,18">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Width="36"
+                            Height="36"
+                            CornerRadius="10"
+                            Background="{DynamicResource AccentBrush}">
+                        <TextBlock Text="Y"
+                                   Foreground="White"
+                                   FontSize="17"
+                                   FontWeight="Bold"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                    </Border>
+
+                    <StackPanel Grid.Column="1"
+                                Margin="10,0,0,0"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding IsNavCollapsed, Converter={StaticResource InverseBoolToVisibility}}">
+                        <TextBlock Text="YieldTrack"
+                                   Foreground="White"
+                                   FontSize="15.5"
+                                   FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Settings.OperationName}"
+                                   Foreground="{DynamicResource SidebarFaintBrush}"
+                                   FontSize="10.5"
+                                   TextTrimming="CharacterEllipsis"
+                                   MaxWidth="160" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Workspace links -->
+                <ScrollViewer Grid.Row="1"
+                              HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Auto"
+                              Focusable="False">
+                    <StackPanel Margin="12,6,12,12">
+                        <TextBlock Text="WORKSPACE"
+                                   Foreground="{DynamicResource SidebarFaintBrush}"
+                                   FontSize="9.5"
+                                   FontWeight="SemiBold"
+                                   Margin="13,0,0,9"
+                                   Visibility="{Binding IsNavCollapsed, Converter={StaticResource InverseBoolToVisibility}}" />
+
+                        <ItemsControl ItemsSource="{Binding NavItems}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource NavButton}"
+                                            Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding Key}"
+                                            ToolTip="{Binding Title}"
+                                            AutomationProperties.Name="{Binding Title}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="24" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <TextBlock Text="{Binding Glyph}"
+                                                       FontFamily="Segoe MDL2 Assets"
+                                                       FontSize="15"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" />
+
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding Title}"
+                                                       Margin="13,0,0,0"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Visibility="{Binding DataContext.IsNavCollapsed, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource InverseBoolToVisibility}}" />
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Rail actions -->
+                <StackPanel Grid.Row="2" Margin="12,0,12,14">
+                    <Border Height="1"
+                            Background="{DynamicResource SidebarDividerBrush}"
+                            Margin="4,0,4,10" />
+
+                    <Button Style="{StaticResource SidebarActionButton}"
+                            Command="{Binding ToggleThemeCommand}"
+                            ToolTip="{Binding ThemeTooltip}"
+                            AutomationProperties.Name="Switch theme">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="24" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding ThemeGlyph}"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="14"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding ThemeModeLabel}"
+                                       Margin="13,0,0,0"
+                                       VerticalAlignment="Center"
+                                       Visibility="{Binding IsNavCollapsed, Converter={StaticResource InverseBoolToVisibility}}" />
+                        </Grid>
+                    </Button>
+
+                    <Button Style="{StaticResource SidebarActionButton}"
+                            Command="{Binding ToggleNavCommand}"
+                            ToolTip="{Binding NavToggleTooltip}"
+                            AutomationProperties.Name="{Binding NavToggleTooltip}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="24" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding NavToggleGlyph}"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="13"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Text="Collapse"
+                                       Margin="13,0,0,0"
+                                       VerticalAlignment="Center"
+                                       Visibility="{Binding IsNavCollapsed, Converter={StaticResource InverseBoolToVisibility}}" />
+                        </Grid>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <ContentControl Grid.Column="1"
+                        Content="{Binding CurrentViewModel}"
+                        Margin="32,28,32,30"
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch" />
+    </Grid>
+</Window>

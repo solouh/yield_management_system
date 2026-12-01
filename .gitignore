@@ -1,0 +1,15 @@
+bin/
+obj/
+.vs/
+.vscode/
+dist/
+*.user
+*.suo
+*.db
+*.db-wal
+*.db-shm
+*.log
+TestResults/
+
+# Obsidian local configuration (vault notes are tracked)
+**/.obsidian/

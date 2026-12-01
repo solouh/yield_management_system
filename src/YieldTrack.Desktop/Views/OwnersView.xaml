@@ -1,0 +1,221 @@
+<UserControl x:Class="YieldTrack.Desktop.Views.OwnersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="{StaticResource AppFont}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Margin="0,0,0,18">
+            <StackPanel>
+                <TextBlock Text="Owners" Style="{StaticResource PageTitle}" />
+                <TextBlock Text="{Binding SummaryText}" Style="{StaticResource PageSubtitle}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button Content="Refresh" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshCommand}" Margin="0,0,8,0" />
+                <Button Content="+  New owner" Style="{StaticResource PrimaryButton}" Command="{Binding StartNewOwnerCommand}" />
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="0.82*" />
+                <ColumnDefinition Width="14" />
+                <ColumnDefinition Width="1.18*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Style="{StaticResource Card}" Padding="20,18">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="Producers" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="Search by name or phone."
+                                       Style="{StaticResource MutedText}" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <Grid Width="240" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <TextBox Style="{StaticResource TextInput}"
+                                     Padding="34,7,11,7"
+                                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="Search by name or phone" />
+                            <TextBlock Text="&#xE721;"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource MutedBrush}"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="Center"
+                                       Margin="12,0,0,0"
+                                       IsHitTestVisible="False" />
+                            <TextBlock Text="Search owners…"
+                                       Style="{StaticResource MutedText}"
+                                       Margin="34,0,0,0"
+                                       VerticalAlignment="Center"
+                                       IsHitTestVisible="False"
+                                       Visibility="{Binding SearchText, Converter={StaticResource StringToVisibility}, ConverterParameter=invert}" />
+                        </Grid>
+                    </Grid>
+
+                    <DataGrid Grid.Row="1"
+                              Style="{StaticResource DataGridModern}"
+                              RowHeight="50"
+                              ItemsSource="{Binding Owners}"
+                              SelectedItem="{Binding SelectedOwner, Mode=TwoWay}"
+                              IsSynchronizedWithCurrentItem="False">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Owner" Binding="{Binding Name}" Width="2*" />
+                            <DataGridTextColumn Header="Phone" Binding="{Binding Phone}" Width="*" />
+                            <DataGridTextColumn Header="Batches" Binding="{Binding BatchText}" Width="92" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <TextBlock Grid.Row="1"
+                               Text="No owners yet. Add the producers who bring animals in."
+                               Style="{StaticResource MutedText}"
+                               Margin="10,20,10,0"
+                               TextWrapping="Wrap"
+                               Visibility="{Binding HasOwners, Converter={StaticResource InverseBoolToVisibility}}" />
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="20,18">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Margin="0,0,0,14">
+                        <Border Style="{StaticResource SegmentTrack}" HorizontalAlignment="Left">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton GroupName="OwnerWorkspace"
+                                             Content="Details"
+                                             Style="{StaticResource SegmentRadio}"
+                                             IsChecked="{Binding DetailsTabActive, Mode=OneWay}"
+                                             Command="{Binding ShowOwnerDetailsCommand}" />
+                                <RadioButton GroupName="OwnerWorkspace"
+                                             Content="Batch history"
+                                             Style="{StaticResource SegmentRadio}"
+                                             IsChecked="{Binding HistoryTabActive, Mode=OneWay}"
+                                             Command="{Binding ShowOwnerHistoryCommand}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <ScrollViewer Grid.Row="1"
+                                  VerticalScrollBarVisibility="Auto"
+                                  Visibility="{Binding DetailsTabActive, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding EditorTitle}" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="Contact details and internal notes."
+                                       Style="{StaticResource MutedText}"
+                                       Margin="0,3,0,16" />
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="NAME" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TextInput}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="PHONE" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding EditPhone, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TextInput}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <StackPanel Margin="0,12,0,0">
+                                <TextBlock Text="ADDRESS" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding EditAddress, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TextInput}" />
+                            </StackPanel>
+
+                            <StackPanel Margin="0,12,0,0">
+                                <TextBlock Text="NOTES" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding EditNotes, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TextInputMultiline}" />
+                            </StackPanel>
+
+                            <TextBlock Text="{Binding ValidationMessage}"
+                                       Foreground="{DynamicResource DangerBrush}"
+                                       FontSize="12"
+                                       Margin="0,10,0,0"
+                                       TextWrapping="Wrap"
+                                       Visibility="{Binding ValidationMessage, Converter={StaticResource StringToVisibility}}" />
+
+                            <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                <Button Content="Save owner" Style="{StaticResource PrimaryButton}" Command="{Binding SaveCommand}" />
+                                <Button Content="Delete" Style="{StaticResource DangerButton}" Command="{Binding DeleteCommand}"
+                                        IsEnabled="{Binding CanDelete}" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <Grid Grid.Row="1"
+                          Visibility="{Binding HistoryTabActive, Converter={StaticResource BoolToVisibility}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <StackPanel Margin="0,0,0,8">
+                            <TextBlock Text="Batch history" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="{Binding HistoryTitle}"
+                                       Style="{StaticResource MutedText}" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <DataGrid Grid.Row="1"
+                                  Style="{StaticResource DataGridModern}"
+                                  RowHeight="50"
+                                  ItemsSource="{Binding OwnerBatches}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Date" Binding="{Binding DateText}" Width="92" />
+                                <DataGridTextColumn Header="Batch" Binding="{Binding BatchNumber}" Width="112" />
+                                <DataGridTextColumn Header="Kind" Binding="{Binding KindName}" Width="*" />
+                                <DataGridTextColumn Header="Head" Binding="{Binding HeadText}" Width="58" />
+                                <DataGridTextColumn Header="Yield" Binding="{Binding YieldText}" Width="68" />
+                                <DataGridTemplateColumn Header="Status" Width="96">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource StatusPill}"
+                                                    CornerRadius="20"
+                                                    Padding="8,2"
+                                                    HorizontalAlignment="Left">
+                                                <TextBlock Text="{Binding StatusText}"
+                                                           FontSize="10"
+                                                           FontWeight="SemiBold"
+                                                           Style="{StaticResource StatusPillText}" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="" Width="52">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Open"
+                                                    Style="{StaticResource GhostButton}"
+                                                    Padding="2,0"
+                                                    FontSize="11"
+                                                    Command="{Binding DataContext.OpenBatchCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                    CommandParameter="{Binding BatchId}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <TextBlock Grid.Row="1"
+                                   Text="No batches recorded for this owner yet."
+                                   Style="{StaticResource MutedText}"
+                                   Margin="10,16,0,0"
+                                   Visibility="{Binding HasHistory, Converter={StaticResource InverseBoolToVisibility}}" />
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

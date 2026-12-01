@@ -1,0 +1,41 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Clientplane-style dark palette for night shifts. -->
+    <SolidColorBrush x:Key="BgBrush" Color="#0F1115" />
+    <SolidColorBrush x:Key="CardBrush" Color="#171A21" />
+    <SolidColorBrush x:Key="InnerCardBrush" Color="#1D2129" />
+    <SolidColorBrush x:Key="SidebarBrush" Color="#0B0D11" />
+    <SolidColorBrush x:Key="SidebarHoverBrush" Color="#1F242D" />
+    <SolidColorBrush x:Key="SidebarActiveBrush" Color="#4669F7" />
+    <SolidColorBrush x:Key="SidebarMutedBrush" Color="#D1D5DB" />
+    <SolidColorBrush x:Key="SidebarFaintBrush" Color="#6B7280" />
+    <SolidColorBrush x:Key="SidebarDividerBrush" Color="#262B35" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#6B86FF" />
+    <SolidColorBrush x:Key="AccentDarkBrush" Color="#5877FF" />
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#232A44" />
+    <SolidColorBrush x:Key="TextBrush" Color="#E8EAED" />
+    <SolidColorBrush x:Key="MutedBrush" Color="#9AA1AE" />
+    <SolidColorBrush x:Key="BorderBrush" Color="#262B35" />
+    <SolidColorBrush x:Key="BorderSoftBrush" Color="#1F242D" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#F87171" />
+    <SolidColorBrush x:Key="DangerSoftBrush" Color="#3A1D1D" />
+    <SolidColorBrush x:Key="DangerBorderBrush" Color="#5A2A2A" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#FBBF24" />
+    <SolidColorBrush x:Key="WarningSoftBrush" Color="#33280F" />
+    <SolidColorBrush x:Key="SuccessBrush" Color="#4ADE80" />
+    <SolidColorBrush x:Key="SuccessSoftBrush" Color="#14301F" />
+    <SolidColorBrush x:Key="InfoBrush" Color="#60A5FA" />
+    <SolidColorBrush x:Key="InfoSoftBrush" Color="#1A2A44" />
+    <SolidColorBrush x:Key="NeutralSoftBrush" Color="#232831" />
+    <SolidColorBrush x:Key="InputBrush" Color="#12151B" />
+    <SolidColorBrush x:Key="ButtonBrush" Color="#1D2129" />
+    <SolidColorBrush x:Key="PopupBrush" Color="#1B1F27" />
+    <SolidColorBrush x:Key="RowHoverBrush" Color="#1E242E" />
+    <SolidColorBrush x:Key="RowSelectedBrush" Color="#232C48" />
+    <SolidColorBrush x:Key="AltRowBrush" Color="#141820" />
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#3A4150" />
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#4B5364" />
+    <SolidColorBrush x:Key="ScrimBrush" Color="#B3000000" />
+
+</ResourceDictionary>

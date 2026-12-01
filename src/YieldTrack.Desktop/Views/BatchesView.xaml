@@ -1,0 +1,237 @@
+<UserControl x:Class="YieldTrack.Desktop.Views.BatchesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="{StaticResource AppFont}">
+    <UserControl.InputBindings>
+        <KeyBinding Key="N" Modifiers="Control" Command="{Binding OpenNewBatchCommand}" />
+        <KeyBinding Key="Escape" Command="{Binding CancelNewBatchCommand}" />
+    </UserControl.InputBindings>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Margin="0,0,0,18">
+            <StackPanel>
+                <TextBlock Text="Batches" Style="{StaticResource PageTitle}" />
+                <TextBlock Text="{Binding SummaryText}" Style="{StaticResource PageSubtitle}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button Content="Refresh" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshCommand}" Margin="0,0,8,0" />
+                <Button Content="+  New batch" Style="{StaticResource PrimaryButton}" Command="{Binding OpenNewBatchCommand}" AutomationProperties.AutomationId="NewBatchButton" />
+            </StackPanel>
+        </Grid>
+
+        <Border Grid.Row="1"
+                Background="{DynamicResource InfoSoftBrush}"
+                CornerRadius="10"
+                Padding="14,10"
+                Margin="0,0,0,14"
+                Visibility="{Binding QueueMessage, Converter={StaticResource StringToVisibility}}">
+            <TextBlock Text="{Binding QueueMessage}"
+                       Foreground="{DynamicResource InfoBrush}"
+                       FontSize="12"
+                       TextWrapping="Wrap" />
+        </Border>
+
+        <Border Grid.Row="2" Style="{StaticResource Card}" Padding="20,18">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="All batches" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="First come, first served. Only the batch at the top of the queue can be started."
+                                   Style="{StaticResource MutedText}" Margin="0,2,0,0" />
+                    </StackPanel>
+
+                    <Grid Width="310" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBox Style="{StaticResource TextInput}"
+                                 Padding="34,7,11,7"
+                                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Search by batch number, owner or kind" />
+                        <TextBlock Text="&#xE721;"
+                                   FontFamily="Segoe MDL2 Assets"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource MutedBrush}"
+                                   HorizontalAlignment="Left"
+                                   VerticalAlignment="Center"
+                                   Margin="12,0,0,0"
+                                   IsHitTestVisible="False" />
+                        <TextBlock Text="Search batches…"
+                                   Style="{StaticResource MutedText}"
+                                   Margin="34,0,0,0"
+                                   VerticalAlignment="Center"
+                                   IsHitTestVisible="False"
+                                   Visibility="{Binding SearchText, Converter={StaticResource StringToVisibility}, ConverterParameter=invert}" />
+                    </Grid>
+                </Grid>
+
+                <DataGrid Grid.Row="1"
+                          Style="{StaticResource DataGridModern}"
+                          RowHeight="52"
+                          ItemsSource="{Binding Batches}"
+                          MouseDoubleClick="OnBatchDoubleClick">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Received" Binding="{Binding DateText}" Width="105" />
+                        <DataGridTextColumn Header="Batch" Binding="{Binding BatchNumber}" Width="120" />
+                        <DataGridTextColumn Header="Owner" Binding="{Binding OwnerName}" Width="2*" />
+                        <DataGridTextColumn Header="Kind" Binding="{Binding KindName}" Width="80" />
+                        <DataGridTextColumn Header="Head" Binding="{Binding HeadText}" Width="74" />
+                        <DataGridTextColumn Header="Animals" Binding="{Binding RecordedText}" Width="74" />
+                        <DataGridTextColumn Header="Carcass yield" Binding="{Binding YieldText}" Width="100" />
+                        <DataGridTemplateColumn Header="Stage" Width="155">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <Grid>
+                                            <TextBlock Text="{Binding StageText}"
+                                                       FontSize="11.5"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextBrush}" />
+                                            <TextBlock Text="{Binding StageSinceText}"
+                                                       FontSize="9.5"
+                                                       Foreground="{DynamicResource MutedBrush}"
+                                                       HorizontalAlignment="Right"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                        <ProgressBar Style="{StaticResource ThinProgress}"
+                                                     Value="{Binding StageProgress}"
+                                                     Maximum="100"
+                                                     Height="4"
+                                                     Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="" Width="58">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Button Content="Open"
+                                            Style="{StaticResource GhostButton}"
+                                            Padding="4,1"
+                                            FontSize="11"
+                                            Command="{Binding DataContext.OpenBatchCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                            CommandParameter="{Binding Id}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <TextBlock Grid.Row="1"
+                           Text="No batches yet. Use “New batch” to register the first delivery."
+                           Style="{StaticResource MutedText}"
+                           Margin="10,20,10,0"
+                           TextWrapping="Wrap"
+                           Visibility="{Binding HasBatches, Converter={StaticResource InverseBoolToVisibility}}" />
+            </Grid>
+        </Border>
+
+        <Grid Grid.RowSpan="3"
+              Visibility="{Binding IsNewBatchOpen, Converter={StaticResource BoolToVisibility}}">
+            <Border Background="{DynamicResource ScrimBrush}"
+                    MouseLeftButtonDown="OnScrimClick" />
+
+            <Border Width="460"
+                    Margin="16"
+                    HorizontalAlignment="Right"
+                    Background="{DynamicResource CardBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="16">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="24">
+                        <Grid>
+                            <StackPanel>
+                                <TextBlock Text="Queue a batch" Style="{StaticResource SectionTitle}" />
+                                <TextBlock Text="It joins the end of the line. Only the first batch in the queue can start, and the next one waits until the current batch is returned."
+                                           Style="{StaticResource MutedText}"
+                                           Margin="0,3,0,0"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button Content="&#xE711;"
+                                    FontFamily="Segoe MDL2 Assets"
+                                    FontSize="12"
+                                    Style="{StaticResource GhostButton}"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Top"
+                                    Command="{Binding CancelNewBatchCommand}"
+                                    ToolTip="Close" />
+                        </Grid>
+
+                        <Border Background="{DynamicResource WarningSoftBrush}"
+                                CornerRadius="10"
+                                Padding="12,9"
+                                Margin="0,14,0,0"
+                                Visibility="{Binding HasOwners, Converter={StaticResource InverseBoolToVisibility}}">
+                            <StackPanel>
+                                <TextBlock Text="Add an owner before creating a batch." Foreground="{DynamicResource WarningBrush}" FontSize="12" TextWrapping="Wrap" />
+                                <Button Content="Manage owners" Style="{StaticResource GhostButton}" Command="{Binding GoOwnersCommand}" HorizontalAlignment="Left" Margin="0,4,0,0" Padding="0,2" FontSize="12" />
+                            </StackPanel>
+                        </Border>
+
+                        <StackPanel Margin="0,16,0,0">
+                            <TextBlock Text="OWNER" Style="{StaticResource FieldLabel}" />
+                            <ComboBox Style="{StaticResource ComboInput}" AutomationProperties.AutomationId="BatchOwnerCombo"
+                                      ItemsSource="{Binding Owners}"
+                                      SelectedItem="{Binding SelectedOwner}" />
+                        </StackPanel>
+
+                        <StackPanel Margin="0,12,0,0">
+                            <TextBlock Text="ANIMAL KIND" Style="{StaticResource FieldLabel}" />
+                            <ComboBox Style="{StaticResource ComboInput}" AutomationProperties.AutomationId="BatchKindCombo"
+                                      ItemsSource="{Binding Kinds}"
+                                      SelectedItem="{Binding SelectedKind}" />
+                        </StackPanel>
+
+                        <Grid Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="110" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="RECEIVED DATE" Style="{StaticResource FieldLabel}" />
+                                <DatePicker SelectedDate="{Binding ReceivedDate}" Height="38" FontSize="13" VerticalContentAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="HEAD COUNT" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding HeadCount, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TextInput}" AutomationProperties.AutomationId="HeadCountBox" />
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel Margin="0,12,0,0">
+                            <TextBlock Text="NOTES" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TextInputMultiline}" Height="80" />
+                        </StackPanel>
+
+                        <TextBlock Text="{Binding ValidationMessage}"
+                                   Foreground="{DynamicResource DangerBrush}"
+                                   FontSize="12"
+                                   Margin="0,10,0,0"
+                                   TextWrapping="Wrap"
+                                   Visibility="{Binding ValidationMessage, Converter={StaticResource StringToVisibility}}" />
+
+                        <Button Content="Add to queue"
+                                Style="{StaticResource PrimaryButton}"
+                                Command="{Binding CreateBatchCommand}"
+                                Margin="0,16,0,0"
+                                HorizontalAlignment="Stretch"
+                                AutomationProperties.AutomationId="CreateBatchButton" />
+                        <TextBlock Text="Ctrl+N opens this form"
+                                   Style="{StaticResource MutedText}"
+                                   HorizontalAlignment="Center"
+                                   Margin="0,8,0,0" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>
