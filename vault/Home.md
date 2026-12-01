@@ -25,7 +25,7 @@ Built with WPF on .NET 8. Data stays local in SQLite.
 | **Tests** | **43 passing, 0 failing** — verified 2026-12-01 |
 | **Source** | 79 project files, ~11.1k lines of text, excluding `bin/`, `obj/` and `dist/` |
 | **Database** | `%LOCALAPPDATA%\YieldTrack\yieldtrack.db` |
-| **Repository** | [solouh/yield_management_system](https://github.com/solouh/yield_management_system) — remote has no commits yet; this folder is not a clone |
+| **Repository** | [solouh/yield_management_system](https://github.com/solouh/yield_management_system) — `main` connected; initial commit `34a2730` |
 
 ## Start here
 

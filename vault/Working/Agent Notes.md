@@ -29,10 +29,10 @@ Working agreement for an AI session on YieldTrack. Read this before changing cod
 - **Do not touch the live database** at `%LOCALAPPDATA%\YieldTrack\yieldtrack.db` during
   development. Use `YIELDTRACK_DB` to point at a scratch file, or the temp databases the
   tests create.
-- **Git is not wired up yet.** The GitHub remote
-  [solouh/yield_management_system](https://github.com/solouh/yield_management_system)
-  exists but has no commits, and this folder is not a clone. Do not initialize git, add
-  a remote, or push without explicit approval.
+- **Git is connected.** `origin` is
+  [solouh/yield_management_system](https://github.com/solouh/yield_management_system),
+  `main` tracks it, and `gh auth setup-git` stores the credential. Commit and push
+  working changes when asked. Keep `.obsidian/` out of git; it is ignored at every level.
 - **Keep this vault current in the same change** when behavior, schema, commands or
   decisions change.
 - **Append to the audit trail:** add a dated entry to [[Changelog]] and,

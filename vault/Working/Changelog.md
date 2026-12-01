@@ -12,6 +12,20 @@ tags:
 
 Dated, newest first. This is a human-readable project log, not a git history.
 
+## 2026-12-01 — Repository connected
+
+**Added**
+
+- Initialized git on `main`, set author `Solus`, added `origin`, and pushed the v1
+  baseline + `vault/` as commit `34a2730`.
+- Configured the GitHub CLI credential helper with `gh auth setup-git`.
+- Ignored `.obsidian/` at every level; vault notes are tracked, local layout is not.
+
+**Verified**
+
+- `git ls-remote origin refs/heads/main` → `34a2730`
+- Working tree clean; `main` tracks `origin/main`.
+
 ## 2026-12-01 — Vault created; v1 baseline verified
 
 **Added**

@@ -119,9 +119,11 @@ not appear or a page fails to load.
 ## Repository status
 
 - Remote: <https://github.com/solouh/yield_management_system>
-- State at 2026-12-01: public, default branch `main`, **no commits**.
-- This local folder is not a git clone; there is no `.git` directory.
-- Do not connect or push until the owner approves it.
+- Connected on 2026-12-01; default branch `main`.
+- Initial commit: `34a2730` — *Initial commit: YieldTrack v1 with project vault*.
+- `origin` uses the GitHub CLI credential helper, so pushes work without re-entering
+  credentials.
+- `.obsidian/` is ignored at every level; `vault/` notes are tracked.
 
 ## Related
 

@@ -54,14 +54,14 @@ These are intentions, not scheduled commitments.
 6. **Test coverage shape.** 43 tests cover domain math, stage rules, theme schedule,
    batch numbering, unit conversion and one upgrade path. There are no UI or
    view-model tests, and no end-to-end test of the WPF shell.
-7. **Repository not connected.** `solouh/yield_management_system` exists on GitHub but is
-   empty, and this folder is not a git clone. History currently lives in file timestamps
-   and this vault.
+7. **History starts at the initial commit.** The repo was connected on 2026-12-01
+   (commit `34a2730`); anything before that is reconstructed from file timestamps and
+   this vault.
 
 ## Suggested order (proposal)
 
-1. Connect this folder to the existing empty GitHub repo and commit the v1 baseline
-   (decide first whether `vault/` should be tracked).
+1. ~~Connect this folder to the GitHub repo and commit the v1 baseline.~~ Done
+   2026-12-01: v1 code, vault and canvas are on `main` at `34a2730`.
 2. Decide migrations vs `DatabaseUpgrade` before the next schema change.
 3. Define the sync contract (stage integers, timestamps, IDs) before Android or the
    portal.
