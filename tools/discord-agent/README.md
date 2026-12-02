@@ -39,18 +39,13 @@ In Discord, use the commands in `#bot-commands`:
 
 ```text
 /ask question: How does the yield calculation work?
-/deadline add title: Submit report due: 2026-12-15 owner: Maria link: https://...
-/deadline list
-/deadline remove id: 1
 /standup
-/meeting title: Weekly sync
 /help
 ```
 
 `/ask` creates a thread for a new question; running `/ask` again in that thread
-continues the OpenCode session. `/deadline` maintains a single list message in
-`#deadlines` — pin it once. Deadline data is stored in `data/deadlines.json`
-and is gitignored.
+continues the OpenCode session. `/standup` starts an async standup thread in
+`#standup`. `/help` lists the available commands.
 
 ## Behaviour
 

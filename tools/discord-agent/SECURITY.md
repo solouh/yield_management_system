@@ -5,9 +5,8 @@ The bot runs on your PC, so treat it as a small local service. It is built to be
 
 ## What a Discord user can do
 
-- Run `/ask`, `/deadline`, `/standup`, `/meeting`, `/help` in `#bot-commands`.
+- Run `/ask`, `/standup`, `/help` in `#bot-commands`.
 - Make the AI read files in this repository and answer questions about them.
-- Add or remove deadlines (remove: creator or admin).
 - Consume model usage, within the configured limits.
 
 ## What a Discord user cannot do
@@ -37,14 +36,13 @@ The OpenCode agent that enforces this is `.opencode/agents/discord.md`.
 - **Channel lock:** commands only work in `#bot-commands` (and its threads).
 - **Guild lock:** commands only work in the Capstone server.
 - **Rate limits:** 30 seconds per user, 50 AI questions/day, 2 concurrent,
-  5-minute timeout, 5 seconds between other commands, 60 seconds between new
-  standup/meeting threads, 100 deadlines maximum.
+  5-minute timeout, 60 seconds between new standup threads.
 - **Secret handling:** the bot token lives in
   `%LOCALAPPDATA%\YieldTrackBot\.env`, outside the repository, is never printed,
   and is stripped from the OpenCode child process environment. The agent also
   denies `.env`, key and certificate files inside the repository.
-- **No shell interpolation:** Discord input is passed to the AI through stdin;
-  deadline fields are validated, not executed.
+- **No shell interpolation:** Discord input is passed to the AI through stdin,
+  never executed as a shell command.
 - **No pings:** bot messages use `allowedMentions: { parse: [] }`.
 
 ## Server checklist
