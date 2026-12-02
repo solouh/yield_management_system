@@ -1,0 +1,40 @@
+name: Weekly standup
+
+on:
+  workflow_dispatch:
+  # Uncomment and set your timezone once the schedule is agreed:
+  # schedule:
+  #   - cron: '0 13 * * 1'   # Monday 13:00 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    env:
+      DISCORD_WEBHOOK: ${{ secrets.DISCORD_STANDUP_WEBHOOK }}
+    steps:
+      - name: Post standup prompt
+        if: env.DISCORD_WEBHOOK != ''
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const content = [
+              '🧍 **Weekly async standup**',
+              'Reply below:',
+              '1. What did you finish since the last check-in?',
+              '2. What are you doing next?',
+              '3. Any blockers?'
+            ].join('\n');
+
+            const url = new URL(process.env.DISCORD_WEBHOOK);
+            url.searchParams.set('wait', 'true');
+            url.searchParams.set('thread_name', `Standup ${new Date().toISOString().slice(0, 10)}`);
+
+            const response = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ content })
+            });
+            if (!response.ok) throw new Error(`Discord webhook failed: ${response.status} ${await response.text()}`);

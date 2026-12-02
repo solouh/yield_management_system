@@ -1,0 +1,13 @@
+{
+  "name": "yieldtrack-discord-agent",
+  "private": true,
+  "type": "module",
+  "description": "Discord /ask bot backed by the local OpenCode service and DeepSeek.",
+  "scripts": {
+    "start": "run.cmd",
+    "test:opencode": "node src/test-opencode.mjs"
+  },
+  "dependencies": {
+    "discord.js": "^14.16.3"
+  }
+}

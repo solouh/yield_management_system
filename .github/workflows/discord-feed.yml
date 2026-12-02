@@ -1,0 +1,74 @@
+name: Repo updates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, reopened, closed]
+  issues:
+    types: [opened, reopened, closed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    env:
+      DISCORD_WEBHOOK: ${{ secrets.DISCORD_GITHUB_WEBHOOK }}
+    steps:
+      - name: Post event to Discord
+        if: env.DISCORD_WEBHOOK != ''
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const event = context.eventName;
+            const payload = context.payload;
+            let title;
+            let description;
+            let color;
+
+            if (event === 'push') {
+              const commits = payload.commits ?? [];
+              const lines = commits.slice(0, 10).map((commit) => {
+                const message = commit.message.split('\n')[0].trim();
+                return `• ${message.length > 120 ? `${message.slice(0, 117)}…` : message}`;
+              });
+              if (commits.length > 10) lines.push(`• …and ${commits.length - 10} more`);
+              if (lines.length === 0 && payload.head_commit?.message) {
+                lines.push(`• ${payload.head_commit.message.split('\n')[0]}`);
+              }
+              title = `📦 What's new on ${context.ref.replace('refs/heads/', '')}`;
+              description = `**${commits.length || 1} change${commits.length === 1 ? '' : 's'}** by ${payload.pusher?.name ?? context.actor}\n${lines.join('\n')}\n\n[Full diff](${payload.compare})`;
+              color = 0x3498db;
+            } else if (event === 'pull_request') {
+              const pr = payload.pull_request;
+              title = `🔀 PR #${pr.number} ${payload.action}: ${pr.title}`;
+              description = `by ${pr.user.login}\n${pr.html_url}`;
+              color = pr.merged ? 0x9b59b6 : payload.action === 'closed' ? 0xe74c3c : 0x2ecc71;
+            } else if (event === 'issues') {
+              const issue = payload.issue;
+              title = `🐞 Issue #${issue.number} ${payload.action}: ${issue.title}`;
+              description = `by ${issue.user.login}\n${issue.html_url}`;
+              color = payload.action === 'closed' ? 0x2ecc71 : 0xe67e22;
+            } else if (event === 'workflow_dispatch') {
+              title = '🧪 Updates workflow test';
+              description = `Manual test for **${context.repo.owner}/${context.repo.repo}**.`;
+              color = 0x95a5a6;
+            } else {
+              return;
+            }
+
+            const body = {
+              embeds: [{ title, description, color, timestamp: new Date().toISOString() }],
+              allowed_mentions: { parse: [] }
+            };
+            const response = await fetch(process.env.DISCORD_WEBHOOK, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body)
+            });
+            if (!response.ok) throw new Error(`Discord webhook failed: ${response.status} ${await response.text()}`);
