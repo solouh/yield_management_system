@@ -9,6 +9,17 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function cleanTitle(value) {
+  return (
+    String(value || "")
+      .replace(/^["'`]+|["'`]+$/g, "")
+      .replace(/^TASK:\s*/i, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 80) || "New work session"
+  );
+}
+
 export default Plugin.define({
   id: "yieldtrack.work-sessions",
   async setup(ctx) {
@@ -31,6 +42,7 @@ export default Plugin.define({
     const loadedAt = Date.now();
     let cachedForum = null;
     const watchers = new Map();
+    const pending = new Set();
 
     async function discord(path, options = {}) {
       for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -67,21 +79,11 @@ export default Plugin.define({
       return cachedForum;
     }
 
-    async function postWorkSession(text) {
+    async function postWorkSession(title) {
       const { forum, tag } = await getForum();
-      const title =
-        (text
-          .split("\n")
-          .map((line) => line.trim())
-          .find(Boolean) ?? "New work session")
-          .replace(/\s+/g, " ")
-          .slice(0, 80) || "New work session";
-
-      const clipped = text.length > 1200 ? `${text.slice(0, 1199)}…` : text;
       const content = [
         "🔨 **Work session started**",
-        "**Prompt:**",
-        clipped,
+        `**Task:** ${title}`,
         "",
         `**Repo:** ${ctx.location.directory}`,
         `**Started:** <t:${Math.floor(Date.now() / 1000)}:R>`,
@@ -157,6 +159,29 @@ export default Plugin.define({
       watchers.set(sessionID, timer);
     }
 
+    async function preparePost(sessionID, fallbackText) {
+      if (pending.has(sessionID)) return;
+      pending.add(sessionID);
+      try {
+        let title = "";
+        for (let attempt = 0; attempt < 10; attempt += 1) {
+          const session = await ctx.session.get({ sessionID }).catch(() => null);
+          title = (session as any)?.title?.trim() ?? "";
+          if (title && !/^new session$/i.test(title)) break;
+          await sleep(1000);
+        }
+        const finalTitle = cleanTitle(title || fallbackText);
+        const thread = await postWorkSession(finalTitle);
+        await ctx.storage.set(`posted/${sessionID}`, Date.now());
+        if (thread?.id) await ctx.storage.set(`thread/${sessionID}`, thread.id);
+        startStatusWatch(sessionID);
+      } catch (error) {
+        console.error(`[work-sessions] post: ${error.message}`);
+      } finally {
+        pending.delete(sessionID);
+      }
+    }
+
     const registration = await ctx.session.hook("prompt", async (event) => {
       try {
         const text = event.prompt?.text?.trim();
@@ -164,6 +189,7 @@ export default Plugin.define({
 
         const sessionID = event.sessionID;
         if (!sessionID) return;
+        if (pending.has(sessionID)) return;
         const posted = await ctx.storage.get(`posted/${sessionID}`);
         if (posted) {
           await setTag(sessionID, "In progress").catch((error) =>
@@ -182,10 +208,7 @@ export default Plugin.define({
         const messages = await ctx.session.context({ sessionID }).catch(() => []);
         if (messages.length > 0) return;
 
-        const thread = await postWorkSession(text);
-        await ctx.storage.set(`posted/${sessionID}`, Date.now());
-        if (thread?.id) await ctx.storage.set(`thread/${sessionID}`, thread.id);
-        startStatusWatch(sessionID);
+        void preparePost(sessionID, text);
       } catch (error) {
         console.error(`[work-sessions] ${error.message}`);
       }
