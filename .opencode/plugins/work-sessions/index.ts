@@ -30,6 +30,7 @@ export default Plugin.define({
 
     const loadedAt = Date.now();
     let cachedForum = null;
+    const watchers = new Map();
 
     async function discord(path, options = {}) {
       for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -99,21 +100,61 @@ export default Plugin.define({
       if (tag) body.applied_tags = [tag.id];
 
       try {
-        await discord(`/channels/${forum.id}/threads`, {
+        return await discord(`/channels/${forum.id}/threads`, {
           method: "POST",
           body: JSON.stringify(body),
         });
       } catch (error) {
         if (tag && error.status === 400) {
           delete body.applied_tags;
-          await discord(`/channels/${forum.id}/threads`, {
+          return discord(`/channels/${forum.id}/threads`, {
             method: "POST",
             body: JSON.stringify(body),
           });
-          return;
         }
         throw error;
       }
+    }
+
+    async function setTag(sessionID, tagName) {
+      const threadID = await ctx.storage.get(`thread/${sessionID}`);
+      if (!threadID) return;
+      const { forum } = await getForum();
+      const tag = (forum.available_tags ?? []).find(
+        (item) => item.name.toLowerCase() === tagName.toLowerCase(),
+      );
+      if (!tag) return;
+      await discord(`/channels/${threadID}`, {
+        method: "PATCH",
+        body: JSON.stringify({ applied_tags: [tag.id] }),
+      });
+    }
+
+    function startStatusWatch(sessionID) {
+      const existing = watchers.get(sessionID);
+      if (existing) clearInterval(existing);
+      const startedAt = Date.now();
+      const timer = setInterval(async () => {
+        try {
+          const session = await ctx.session.get({ sessionID });
+          const idle = (session as any)?.time?.idle;
+          const busy = (session as any)?.time?.busy;
+          const outcome = (session as any)?.outcome;
+          if (idle && (!busy || busy <= idle) && outcome === "succeeded") {
+            await setTag(sessionID, "Done");
+            clearInterval(timer);
+            watchers.delete(sessionID);
+          } else if (Date.now() - startedAt > 2 * 60 * 60 * 1000) {
+            clearInterval(timer);
+            watchers.delete(sessionID);
+          }
+        } catch (error) {
+          console.error(`[work-sessions] status watch: ${error.message}`);
+          clearInterval(timer);
+          watchers.delete(sessionID);
+        }
+      }, 5000);
+      watchers.set(sessionID, timer);
     }
 
     const registration = await ctx.session.hook("prompt", async (event) => {
@@ -123,20 +164,28 @@ export default Plugin.define({
 
         const sessionID = event.sessionID;
         if (!sessionID) return;
-        if (await ctx.storage.get(`posted/${sessionID}`)) return;
+        const posted = await ctx.storage.get(`posted/${sessionID}`);
+        if (posted) {
+          await setTag(sessionID, "In progress").catch((error) =>
+            console.error(`[work-sessions] in-progress tag: ${error.message}`),
+          );
+          startStatusWatch(sessionID);
+          return;
+        }
 
         const session = await ctx.session.get({ sessionID }).catch(() => null);
         const parentID = (session as any)?.parentID ?? (session as any)?.parent_id;
-        if (parentID) return;
-
         const created = (session as any)?.time?.created ?? (session as any)?.created ?? (session as any)?.createdAt;
+        if (parentID) return;
         if (typeof created === "number" && created < loadedAt - 5000) return;
 
         const messages = await ctx.session.context({ sessionID }).catch(() => []);
         if (messages.length > 0) return;
 
-        await postWorkSession(text);
+        const thread = await postWorkSession(text);
         await ctx.storage.set(`posted/${sessionID}`, Date.now());
+        if (thread?.id) await ctx.storage.set(`thread/${sessionID}`, thread.id);
+        startStatusWatch(sessionID);
       } catch (error) {
         console.error(`[work-sessions] ${error.message}`);
       }
@@ -144,6 +193,8 @@ export default Plugin.define({
 
     console.log("[work-sessions] plugin loaded");
     return async () => {
+      for (const timer of watchers.values()) clearInterval(timer);
+      watchers.clear();
       await registration.dispose();
     };
   },
