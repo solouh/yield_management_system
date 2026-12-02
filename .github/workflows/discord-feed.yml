@@ -18,7 +18,7 @@ jobs:
   notify:
     runs-on: ubuntu-latest
     env:
-      DISCORD_WEBHOOK: ${{ secrets.DISCORD_GITHUB_WEBHOOK }}
+      DISCORD_WEBHOOK: ${{ secrets.GITHUB }}
     steps:
       - name: Post event to Discord
         if: env.DISCORD_WEBHOOK != ''

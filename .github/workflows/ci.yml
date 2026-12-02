@@ -34,7 +34,7 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     env:
-      DISCORD_WEBHOOK: ${{ secrets.DISCORD_CI_WEBHOOK }}
+      DISCORD_WEBHOOK: ${{ secrets.CI }}
     steps:
       - name: Post result to Discord
         if: env.DISCORD_WEBHOOK != ''

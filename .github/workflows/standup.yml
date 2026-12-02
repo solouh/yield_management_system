@@ -13,7 +13,7 @@ jobs:
   post:
     runs-on: ubuntu-latest
     env:
-      DISCORD_WEBHOOK: ${{ secrets.DISCORD_STANDUP_WEBHOOK }}
+      DISCORD_WEBHOOK: ${{ secrets.STANDUP }}
     steps:
       - name: Post standup prompt
         if: env.DISCORD_WEBHOOK != ''
