@@ -2,9 +2,8 @@ name: Weekly standup
 
 on:
   workflow_dispatch:
-  # Uncomment and set your timezone once the schedule is agreed:
-  # schedule:
-  #   - cron: '0 13 * * 1'   # Monday 13:00 UTC
+  schedule:
+    - cron: '0 1 * * 3'   # Wednesday 09:00 Asia/Singapore (UTC+8)
 
 permissions:
   contents: read
