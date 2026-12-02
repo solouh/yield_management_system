@@ -6,6 +6,8 @@ on:
     paths:
       - README.md
   workflow_dispatch:
+  schedule:
+    - cron: '0 2 * * 1'   # Monday 10:00 Asia/Singapore (UTC+8)
 
 permissions:
   contents: read
