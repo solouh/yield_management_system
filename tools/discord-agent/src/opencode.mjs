@@ -166,7 +166,7 @@ export async function askOpenCode({ prompt, sessionId = null }) {
     }, timeoutMs);
 
     try {
-      child.stdin.end(`${prompt.trim()}\n`, 'utf8');
+      child.stdin.end(`[via Discord]\n${prompt.trim()}\n`, 'utf8');
     } catch (error) {
       finish({ text: null, sessionId: returnedSession, tools: [...tools], cost, error: error.message });
     }

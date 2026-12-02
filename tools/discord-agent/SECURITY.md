@@ -44,6 +44,10 @@ The OpenCode agent that enforces this is `.opencode/agents/discord.md`.
 - **No shell interpolation:** Discord input is passed to the AI through stdin,
   never executed as a shell command.
 - **No pings:** bot messages use `allowedMentions: { parse: [] }`.
+- **Work-session prompts are posted to Discord:** the local
+  `.opencode/plugins/work-sessions` plugin sends the first prompt of each new
+  OpenCode session to `#work-sessions` so the team can see the task. Do not put
+  secrets in prompts; they will be posted to the private server.
 
 ## Server checklist
 
