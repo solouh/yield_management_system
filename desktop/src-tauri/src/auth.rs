@@ -146,6 +146,10 @@ impl AuthState {
         self.require(&["admin", "supervisor", "booking"])
     }
 
+    pub fn require_booking_officer(&self) -> Result<SessionUser, String> {
+        self.require(&["booking"])
+    }
+
     pub fn require_admin(&self) -> Result<SessionUser, String> {
         self.require(&["admin"])
     }

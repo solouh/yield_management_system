@@ -55,6 +55,7 @@ export function ArrivalsScreen({
   now,
   onApprove,
   onReject,
+  canReview = true,
   cloudSubmissions = [],
   cloudLoading = false,
   cloudError = null,
@@ -65,6 +66,7 @@ export function ArrivalsScreen({
   now: Date
   onApprove: (id: string) => Promise<void> | void
   onReject: (id: string, note: string) => Promise<void> | void
+  canReview?: boolean
   cloudSubmissions?: CloudSubmission[]
   cloudLoading?: boolean
   cloudError?: string | null
@@ -247,62 +249,68 @@ export function ArrivalsScreen({
               </div>
 
               {selected.status === 0 ? (
-                <div className="arrival-actions">
-                  {rejecting ? (
-                    <div className="reject-box">
-                      <label className="field">
-                        <span>Reason for rejection</span>
-                        <textarea
-                          onChange={(event) => setNote(event.target.value)}
-                          rows={3}
-                          value={note}
-                        />
-                      </label>
-                      <div className="reject-box__actions">
-                        <button
-                          className="button button--ghost"
-                          disabled={busy || note.trim() === ''}
-                          onClick={reject}
-                          type="button"
-                        >
-                          <X size={15} aria-hidden="true" />
-                          Confirm rejection
-                        </button>
-                        <button
-                          className="button button--ghost"
-                          onClick={() => {
-                            setRejecting(false)
-                            setNote('')
-                          }}
-                          type="button"
-                        >
-                          Cancel
-                        </button>
+                canReview ? (
+                  <div className="arrival-actions">
+                    {rejecting ? (
+                      <div className="reject-box">
+                        <label className="field">
+                          <span>Reason for rejection</span>
+                          <textarea
+                            onChange={(event) => setNote(event.target.value)}
+                            rows={3}
+                            value={note}
+                          />
+                        </label>
+                        <div className="reject-box__actions">
+                          <button
+                            className="button button--ghost"
+                            disabled={busy || note.trim() === ''}
+                            onClick={reject}
+                            type="button"
+                          >
+                            <X size={15} aria-hidden="true" />
+                            Confirm rejection
+                          </button>
+                          <button
+                            className="button button--ghost"
+                            onClick={() => {
+                              setRejecting(false)
+                              setNote('')
+                            }}
+                            type="button"
+                          >
+                            Cancel
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ) : (
-                    <>
-                      <button
-                        className="button button--primary"
-                        disabled={busy}
-                        onClick={approve}
-                        type="button"
-                      >
-                        <Check size={16} aria-hidden="true" />
-                        Approve arrival
-                      </button>
-                      <button
-                        className="button button--ghost"
-                        disabled={busy}
-                        onClick={() => setRejecting(true)}
-                        type="button"
-                      >
-                        <X size={16} aria-hidden="true" />
-                        Reject arrival
-                      </button>
-                    </>
-                  )}
-                </div>
+                    ) : (
+                      <>
+                        <button
+                          className="button button--primary"
+                          disabled={busy}
+                          onClick={approve}
+                          type="button"
+                        >
+                          <Check size={16} aria-hidden="true" />
+                          Approve arrival
+                        </button>
+                        <button
+                          className="button button--ghost"
+                          disabled={busy}
+                          onClick={() => setRejecting(true)}
+                          type="button"
+                        >
+                          <X size={16} aria-hidden="true" />
+                          Reject arrival
+                        </button>
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  <div className="arrival-reviewed">
+                    <p>The Booking officer reviews and applies pending arrivals.</p>
+                  </div>
+                )
               ) : (
                 <div className="arrival-reviewed">
                   <p>

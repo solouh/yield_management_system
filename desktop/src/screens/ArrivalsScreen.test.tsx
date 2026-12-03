@@ -63,4 +63,20 @@ describe('ArrivalsScreen', () => {
       'Weights do not match',
     )
   })
+
+  it('keeps arrival review with the Booking officer', () => {
+    render(
+      <ArrivalsScreen
+        canReview={false}
+        now={now}
+        onApprove={vi.fn()}
+        onReject={vi.fn()}
+        submissions={createDemoSubmissions(now)}
+      />,
+    )
+
+    expect(screen.queryByRole('button', { name: /approve arrival/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /reject arrival/i })).not.toBeInTheDocument()
+    expect(screen.getByText(/booking officer reviews and applies/i)).toBeInTheDocument()
+  })
 })

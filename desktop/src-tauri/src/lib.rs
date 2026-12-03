@@ -173,7 +173,7 @@ fn approve_submission(
     state: State<'_, AuthState>,
     id: String,
 ) -> Result<EmployeeSubmissionRow, String> {
-    state.require_batch_access()?;
+    state.require_booking_officer()?;
     db::apply_submission(id)
 }
 
@@ -183,7 +183,7 @@ fn reject_submission(
     id: String,
     note: Option<String>,
 ) -> Result<EmployeeSubmissionRow, String> {
-    state.require_batch_access()?;
+    state.require_booking_officer()?;
     db::reject_submission(id, note)
 }
 
@@ -217,7 +217,7 @@ fn create_owner_link(
 fn list_cloud_submissions(
     state: State<'_, AuthState>,
 ) -> Result<Vec<supabase::CloudSubmission>, String> {
-    state.require_operations()?;
+    state.require_batch_access()?;
     supabase::list_submissions()
 }
 
@@ -226,7 +226,7 @@ fn apply_cloud_submission(
     state: State<'_, AuthState>,
     id: String,
 ) -> Result<supabase::CloudApplyResult, String> {
-    state.require_operations()?;
+    state.require_batch_access()?;
     supabase::apply_submission(&id)
 }
 

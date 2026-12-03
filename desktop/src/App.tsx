@@ -147,7 +147,7 @@ export default function App() {
           path="/batches/:batchId"
         />
         <Route
-          element={isOps || isBooking ? <ArrivalsPage /> : <RestrictedScreen />}
+          element={isOps || isBooking ? <ArrivalsPage role={user.role} /> : <RestrictedScreen />}
           path="/arrivals"
         />
         <Route

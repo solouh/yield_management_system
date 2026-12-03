@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { ArrivalsScreen } from '../screens/ArrivalsScreen'
 import { ErrorState, LoadingState } from '../components/States'
 import { repository } from '../data/repository'
-import type { CloudSubmission } from '../data/types'
+import type { CloudSubmission, UserRole } from '../data/types'
 import { useAsync } from '../hooks/useAsync'
 import { useNow } from '../useNow'
 
-export function ArrivalsPage() {
+export function ArrivalsPage({ role }: { role: UserRole }) {
   const now = useNow()
   const load = useCallback(() => repository.listSubmissions(), [])
   const state = useAsync(load, [load])
@@ -66,6 +66,7 @@ export function ArrivalsPage() {
     <>
       {actionError ? <div className="inline-error">{actionError}</div> : null}
       <ArrivalsScreen
+        canReview={role === 'booking'}
         cloudError={cloudError}
         cloudLoading={cloudLoading}
         cloudSubmissions={cloudSubmissions}
