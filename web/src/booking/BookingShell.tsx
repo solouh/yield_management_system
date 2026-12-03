@@ -20,6 +20,18 @@ export function BookingShell({ children }: { children: ReactNode }) {
             <span>Booking</span>
           </span>
         </Link>
+
+        {session && !loading ? (
+          <nav className="booking-topnav" aria-label="Owner app">
+            <NavLink end to="/book">
+              Home
+            </NavLink>
+            <NavLink to="/book/calendar">Book</NavLink>
+            <NavLink to="/book/bookings">Bookings</NavLink>
+            <NavLink to="/book/profile">Profile</NavLink>
+          </nav>
+        ) : null}
+
         <span className="entry-pill">Owner app</span>
       </header>
 

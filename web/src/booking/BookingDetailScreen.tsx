@@ -129,7 +129,8 @@ export function BookingDetailScreen() {
       {error ? <div className="inline-error">{error}</div> : null}
       {message ? <div className="inline-success">{message}</div> : null}
 
-      <section className="panel booking-detail">
+      <div className="booking-detail-layout">
+        <section className="panel booking-detail">
         <div className="booking-detail__head">
           <div>
             <p className="eyebrow">Booking</p>
@@ -243,6 +244,7 @@ export function BookingDetailScreen() {
           </Link>
         </div>
       </section>
+      </div>
 
       {canRequest ? (
         <section className="panel">

@@ -180,7 +180,8 @@ export function BookingCalendarScreen() {
         </section>
       ) : null}
 
-      <section className="panel booking-calendar">
+      <div className="booking-calendar-layout">
+        <section className="panel booking-calendar">
         <div className="booking-calendar__head">
           <button
             aria-label="Previous month"
@@ -334,6 +335,7 @@ export function BookingCalendarScreen() {
           ) : null}
         </section>
       ) : null}
+      </div>
     </div>
   )
 }

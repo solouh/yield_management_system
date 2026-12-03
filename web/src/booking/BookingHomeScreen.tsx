@@ -115,7 +115,7 @@ export function BookingHomeScreen() {
   const upcoming = nextBooking(bookings)
 
   return (
-    <div className="booking-stack">
+    <div className="booking-stack booking-home">
       <section className="booking-greeting">
         <div>
           <p className="eyebrow">Owner account</p>

@@ -3082,3 +3082,105 @@ body:has(.landing-page) {
   background: var(--surface-2);
   color: var(--text-muted);
 }
+
+.booking-topnav {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .booking-page {
+    width: min(100%, 1120px);
+    padding: 24px 30px 56px;
+  }
+
+  .booking-topnav {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin: 0 auto;
+  }
+
+  .booking-topnav a {
+    padding: 8px 14px;
+    border-radius: 999px;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .booking-topnav a:hover {
+    color: var(--text);
+  }
+
+  .booking-topnav a.active {
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+  }
+
+  .booking-nav {
+    display: none;
+  }
+
+  .booking-main {
+    gap: 20px;
+  }
+
+  .booking-home {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(320px, 0.75fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .booking-home > .booking-greeting {
+    grid-column: 1 / -1;
+  }
+
+  .booking-home > .booking-next,
+  .booking-home > .booking-callout {
+    grid-column: 1;
+  }
+
+  .booking-home > .booking-quick-grid {
+    grid-column: 2;
+    grid-template-columns: 1fr;
+    align-self: stretch;
+  }
+
+  .booking-home > .booking-quick-grid .panel {
+    min-height: 128px;
+    justify-content: center;
+  }
+
+  .booking-calendar-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(340px, 0.9fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .booking-calendar-layout > .booking-calendar:only-child {
+    grid-column: 1 / -1;
+  }
+
+  .booking-detail-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.9fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .booking-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .booking-stage-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .booking-auth-shell {
+    min-height: 55vh;
+  }
+}
