@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CalendarPlus, ChevronRight } from 'lucide-react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { formatDate } from '../domain/time'
 import { loadBookings } from './api'
 import { useBookingAuth } from './BookingContext'
@@ -10,6 +10,7 @@ import { slotLabel } from './types'
 
 export function BookingsScreen() {
   const { user, loading } = useBookingAuth()
+  const navigate = useNavigate()
   const [bookings, setBookings] = useState<Booking[]>([])
   const [error, setError] = useState<string | null>(null)
   const [ready, setReady] = useState(false)
@@ -64,29 +65,63 @@ export function BookingsScreen() {
           </Link>
         </section>
       ) : (
-        <div className="booking-list">
-          {bookings.map((booking) => (
-            <Link className="panel booking-row" key={booking.id} to={`/book/bookings/${booking.id}`}>
-              <div className="booking-row__main">
-                <div className="booking-row__head">
-                  <strong>{booking.reference}</strong>
-                  <BookingStatusBadge
-                    changeRequest={booking.changeRequest}
-                    status={booking.status}
-                  />
-                </div>
-                <span className="muted">
-                  {formatDate(booking.bookingDate)} · {slotLabel(booking.slot)} ·{' '}
-                  {booking.animalKind} · {booking.headCount} head
-                </span>
-                {booking.batchNumber ? (
-                  <span className="booking-row__batch">{booking.batchNumber}</span>
-                ) : null}
-              </div>
-              <ChevronRight size={18} aria-hidden="true" />
-            </Link>
-          ))}
-        </div>
+        <section className="panel booking-table-card">
+          <div className="booking-table-scroll">
+            <table className="booking-table">
+              <caption className="sr-only">Your bookings</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Booking</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Animal</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">
+                    <span className="sr-only">Open</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {bookings.map((booking) => (
+                  <tr
+                    className="booking-table__row"
+                    key={booking.id}
+                    onClick={() => navigate(`/book/bookings/${booking.id}`)}
+                  >
+                    <td>
+                      <Link
+                        className="booking-table__reference"
+                        onClick={(event) => event.stopPropagation()}
+                        to={`/book/bookings/${booking.id}`}
+                      >
+                        {booking.reference}
+                      </Link>
+                      {booking.batchNumber ? (
+                        <span className="booking-table__batch">{booking.batchNumber}</span>
+                      ) : null}
+                    </td>
+                    <td>
+                      <span className="booking-table__strong">{formatDate(booking.bookingDate)}</span>
+                      <span className="booking-table__sub">{slotLabel(booking.slot)}</span>
+                    </td>
+                    <td>
+                      <span className="booking-table__strong">{booking.animalKind}</span>
+                      <span className="booking-table__sub">{booking.headCount} head</span>
+                    </td>
+                    <td>
+                      <BookingStatusBadge
+                        changeRequest={booking.changeRequest}
+                        status={booking.status}
+                      />
+                    </td>
+                    <td className="booking-table__chevron" aria-hidden="true">
+                      <ChevronRight size={17} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
     </div>
   )
