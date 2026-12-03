@@ -1,6 +1,8 @@
+import { useEffect, useRef, useState } from 'react'
 import {
   BarChart3,
   CalendarCheck,
+  ChevronDown,
   Database,
   Inbox,
   LayoutDashboard,
@@ -30,8 +32,6 @@ const NAV_ITEMS = [
   { to: '/arrivals', label: 'Arrivals', icon: Inbox, end: false, roles: ['admin', 'supervisor'] as const },
   { to: '/owners', label: 'Owners', icon: Users, end: false, roles: ['admin', 'supervisor'] as const },
   { to: '/analytics', label: 'Analytics', icon: BarChart3, end: false, roles: ['admin', 'supervisor'] as const },
-  { to: '/users', label: 'Users', icon: UserCog, end: false, roles: ['admin'] as const },
-  { to: '/settings', label: 'Settings', icon: Settings, end: false, roles: ['admin'] as const },
 ]
 
 const ROLE_LABEL: Record<SessionUser['role'], string> = {
@@ -66,8 +66,38 @@ export function AppShell({
   onLogout: () => void
   children: ReactNode
 }) {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
   const nextTheme = resolvedTheme === 'dark' ? 'light' : 'dark'
   const navItems = NAV_ITEMS.filter((item) => (item.roles as readonly string[]).includes(session.role))
+  const canManage = session.role === 'admin'
+
+  useEffect(() => {
+    if (!menuOpen) return
+
+    function closeOnOutside(event: PointerEvent) {
+      if (!menuRef.current?.contains(event.target as Node)) {
+        setMenuOpen(false)
+      }
+    }
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setMenuOpen(false)
+      }
+    }
+
+    document.addEventListener('pointerdown', closeOnOutside)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutside)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [menuOpen])
+
+  function closeMenu() {
+    setMenuOpen(false)
+  }
 
   return (
     <div className="app-shell">
@@ -94,38 +124,11 @@ export function AppShell({
 
         <div className="rail__spacer" />
 
-        <div className="rail__session">
-          <span className="rail__avatar" aria-hidden="true">
-            {initials(session.displayName)}
-          </span>
-          <span className="rail__session-body">
-            <strong>{session.displayName}</strong>
-            <span>
-              {ROLE_LABEL[session.role]} · local account
-            </span>
-          </span>
-          <button
-            aria-label="Sign out"
-            className="icon-button icon-button--small"
-            onClick={onLogout}
-            title="Sign out"
-            type="button"
-          >
-            <LogOut size={14} aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="rail__meta">
-          {isPreview ? <span className="rail__pill">Preview data</span> : null}
-          <button
-            className="rail__theme"
-            onClick={() => onThemeChange(nextTheme)}
-            type="button"
-          >
-            {resolvedTheme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-            {resolvedTheme === 'dark' ? 'Light mode' : 'Dark mode'}
-          </button>
-        </div>
+        {isPreview ? (
+          <div className="rail__meta">
+            <span className="rail__pill">Preview data</span>
+          </div>
+        ) : null}
 
         <div className="rail__owner">
           <span className="rail__db" aria-hidden="true">
@@ -139,6 +142,98 @@ export function AppShell({
       </aside>
 
       <div className="app-body">
+        <header className="app-topbar">
+          <div className="app-topbar__context">
+            {isPreview ? <span className="rail__pill">Preview data</span> : null}
+          </div>
+          <div className="app-topbar__actions">
+            <button
+              aria-label={`Switch to ${nextTheme} mode`}
+              className="topbar-icon"
+              onClick={() => onThemeChange(nextTheme)}
+              title={`Switch to ${nextTheme} mode`}
+              type="button"
+            >
+              {resolvedTheme === 'dark' ? (
+                <Sun size={17} aria-hidden="true" />
+              ) : (
+                <Moon size={17} aria-hidden="true" />
+              )}
+            </button>
+
+            <div className="profile" ref={menuRef}>
+              <button
+                aria-expanded={menuOpen}
+                aria-haspopup="menu"
+                className="profile__trigger"
+                onClick={() => setMenuOpen((open) => !open)}
+                type="button"
+              >
+                <span className="profile__avatar" aria-hidden="true">
+                  {initials(session.displayName)}
+                </span>
+                <span className="profile__text">
+                  <strong>{session.displayName}</strong>
+                  <span>{ROLE_LABEL[session.role]}</span>
+                </span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={menuOpen ? 'profile__chevron profile__chevron--open' : 'profile__chevron'}
+                  size={15}
+                />
+              </button>
+
+              {menuOpen ? (
+                <div className="profile__menu" role="menu">
+                  <div className="profile__menu-head">
+                    <strong>{session.displayName}</strong>
+                    <span>
+                      {ROLE_LABEL[session.role]} · local account
+                    </span>
+                  </div>
+
+                  {canManage ? (
+                    <>
+                      <NavLink
+                        className="profile__item"
+                        onClick={closeMenu}
+                        role="menuitem"
+                        to="/users"
+                      >
+                        <UserCog size={15} aria-hidden="true" />
+                        Users
+                      </NavLink>
+                      <NavLink
+                        className="profile__item"
+                        onClick={closeMenu}
+                        role="menuitem"
+                        to="/settings"
+                      >
+                        <Settings size={15} aria-hidden="true" />
+                        Settings
+                      </NavLink>
+                      <div className="profile__divider" role="separator" />
+                    </>
+                  ) : null}
+
+                  <button
+                    className="profile__item profile__item--danger"
+                    onClick={() => {
+                      closeMenu()
+                      onLogout()
+                    }}
+                    role="menuitem"
+                    type="button"
+                  >
+                    <LogOut size={15} aria-hidden="true" />
+                    Sign out
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </header>
+
         <main className="app-main">{children}</main>
       </div>
     </div>

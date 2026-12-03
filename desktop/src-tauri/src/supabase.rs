@@ -2,7 +2,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use chrono::{SecondsFormat, Utc};
+use chrono::{Local, SecondsFormat, Utc};
 use rand_core::{OsRng, RngCore};
 use reqwest::blocking::{Client, Response};
 use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderValue};
@@ -555,7 +555,12 @@ pub fn confirm_booking(
     let local_time = local_schedule(&row.booking_date, &row.start_time);
     let existing = db::find_batch_by_booking_ref(&row.reference)?;
     let (batch_id, batch_number) = match existing {
-        Some((batch_id, batch_number, _)) => (batch_id, batch_number),
+        Some((batch_id, batch_number, status)) => {
+            if status == 3 {
+                db::reopen_booking_batch(&row.reference, &row.booking_date, &local_time)?;
+            }
+            (batch_id, batch_number)
+        }
         None => db::create_booking_batch(db::BookingBatchInput {
             booking_ref: row.reference.clone(),
             owner_supabase_id: Some(row.owner_id.clone()),
@@ -658,6 +663,61 @@ pub fn cancel_booking(id: &str, actor: &str, note: &str) -> Result<(), String> {
 
     db::cancel_booking_batch(&row.reference)?;
     Ok(())
+}
+
+pub fn restore_booking(id: &str) -> Result<(), String> {
+    let config = load_config()?;
+    let client = client(&config)?;
+    let row = fetch_booking(&client, &config, id)?;
+    if row.status != "cancelled" {
+        return Err("Only a cancelled booking can be restored.".to_string());
+    }
+
+    let today = Local::now().format("%Y-%m-%d").to_string();
+    if row.booking_date < today {
+        return Err(
+            "This booking date has already passed. Ask the owner to make a new booking."
+                .to_string(),
+        );
+    }
+
+    let occupancy = client
+        .get(format!(
+            "{}/rest/v1/bookings?select=id&booking_date=eq.{}&slot=eq.{}&status=in.(requested,confirmed)&limit=1",
+            config.url, row.booking_date, row.slot
+        ))
+        .send()
+        .map_err(network_error)?;
+    let occupancy = ensure_success(occupancy)?;
+    let taken = occupancy
+        .json::<Vec<serde_json::Value>>()
+        .map_err(|error| format!("Could not check the booking slot: {error}"))?;
+    if !taken.is_empty() {
+        return Err(
+            "That date and time are already booked. Ask the owner to choose another slot."
+                .to_string(),
+        );
+    }
+
+    patch_booking(
+        &client,
+        &config,
+        id,
+        &serde_json::json!({
+            "status": "requested",
+            "confirmed_by": null,
+            "confirmed_at": null,
+            "cancelled_by": null,
+            "cancelled_at": null,
+            "cancel_note": null,
+            "batch_number": null,
+            "scheduled_at": null,
+            "change_request": null,
+            "change_note": null,
+            "preferred_date": null,
+            "preferred_slot": null,
+        }),
+    )
 }
 
 pub fn move_booking(id: &str, booking_date: &str, slot: i64) -> Result<(), String> {

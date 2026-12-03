@@ -35,6 +35,7 @@ export function BookingsPage({ role }: { role: UserRole }) {
       onDecline={(id, note) => run(() => repository.declineBooking(id, note))}
       onDismiss={(id) => run(() => repository.dismissBookingRequest(id))}
       onMove={(id, date, slot) => run(() => repository.moveBooking(id, date, slot))}
+      onRestore={(id) => run(() => repository.restoreBooking(id))}
       role={role}
     />
   )

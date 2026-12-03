@@ -66,6 +66,7 @@ export interface DesktopRepository {
   confirmBooking(id: string, callNote: string): Promise<BookingConfirmResult>
   declineBooking(id: string, note: string): Promise<void>
   cancelBooking(id: string, note: string): Promise<void>
+  restoreBooking(id: string): Promise<void>
   moveBooking(id: string, bookingDate: string, slot: number): Promise<void>
   dismissBookingRequest(id: string): Promise<void>
   isPreview: boolean
@@ -440,6 +441,7 @@ const demoRepository: DesktopRepository = {
   },
   async declineBooking() {},
   async cancelBooking() {},
+  async restoreBooking() {},
   async moveBooking() {},
   async dismissBookingRequest() {},
 }
@@ -557,6 +559,9 @@ const tauriRepository: DesktopRepository = {
   },
   async cancelBooking(id: string, note: string) {
     return invoke<void>('cancel_booking', { id, note })
+  },
+  async restoreBooking(id: string) {
+    return invoke<void>('restore_booking', { id })
   },
   async moveBooking(id: string, bookingDate: string, slot: number) {
     return invoke<void>('move_booking', { id, bookingDate, slot })

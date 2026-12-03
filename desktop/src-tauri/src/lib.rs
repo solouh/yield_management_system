@@ -267,6 +267,12 @@ fn cancel_booking(
 }
 
 #[tauri::command]
+fn restore_booking(state: State<'_, AuthState>, id: String) -> Result<(), String> {
+    state.require_admin()?;
+    supabase::restore_booking(&id)
+}
+
+#[tauri::command]
 fn move_booking(
     state: State<'_, AuthState>,
     id: String,
@@ -340,6 +346,7 @@ pub fn run() {
             confirm_booking,
             decline_booking,
             cancel_booking,
+            restore_booking,
             move_booking,
             dismiss_booking_request,
             sync_status,

@@ -1385,6 +1385,26 @@ pub fn reschedule_booking_batch(
     }
 }
 
+pub fn reopen_booking_batch(
+    booking_ref: &str,
+    booking_date: &str,
+    scheduled_at: &str,
+) -> Result<(), String> {
+    let connection = open()?;
+    connection
+        .execute(
+            "UPDATE Batches
+             SET Status = 0,
+                 CompletedAt = NULL,
+                 ReceivedDate = ?2,
+                 ScheduledAt = ?3
+             WHERE BookingRef = ?1 AND Status = 3",
+            params![booking_ref, format!("{booking_date} 00:00:00"), scheduled_at],
+        )
+        .map_err(|error| format!("Could not restore the booked batch: {error}"))?;
+    Ok(())
+}
+
 pub fn cancel_booking_batch(booking_ref: &str) -> Result<(), String> {
     let connection = open()?;
     let status: Option<i64> = connection

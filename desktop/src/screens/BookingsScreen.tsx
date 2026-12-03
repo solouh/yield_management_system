@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { CalendarClock, Mail, MapPin, Phone } from 'lucide-react'
+import { Archive, CalendarClock, Mail, MapPin, Phone, RotateCcw } from 'lucide-react'
 import type { RemoteBooking, UserRole } from '../data/types'
-import { formatDate } from '../domain/time'
+import { formatDate, toDateOnly } from '../domain/time'
+import { useNow } from '../useNow'
 
 const SLOT_LABELS = ['06:00 – 13:00', '13:00 – 20:00']
 
@@ -40,6 +41,7 @@ export function BookingsScreen({
   onCancel,
   onMove,
   onDismiss,
+  onRestore,
 }: {
   bookings: RemoteBooking[]
   role: UserRole
@@ -50,10 +52,20 @@ export function BookingsScreen({
   onCancel: (id: string, note: string) => Promise<void>
   onMove: (id: string, bookingDate: string, slot: number) => Promise<void>
   onDismiss: (id: string) => Promise<void>
+  onRestore: (id: string) => Promise<void>
 }) {
   const active = bookings.filter(
     (booking) => booking.status === 'requested' || booking.status === 'confirmed',
   )
+  const archived = bookings
+    .filter(
+      (booking) =>
+        booking.status === 'cancelled' ||
+        booking.status === 'declined' ||
+        booking.status === 'completed',
+    )
+    .sort((left, right) => right.bookingDate.localeCompare(left.bookingDate))
+  const [view, setView] = useState<'active' | 'archive'>('active')
   const [selectedId, setSelectedId] = useState(active[0]?.id ?? bookings[0]?.id ?? '')
   const [callNote, setCallNote] = useState('')
   const [declineNote, setDeclineNote] = useState('')
@@ -62,8 +74,12 @@ export function BookingsScreen({
   const [moveSlot, setMoveSlot] = useState(0)
   const [localError, setLocalError] = useState<string | null>(null)
 
-  const selected = bookings.find((booking) => booking.id === selectedId) ?? bookings[0] ?? null
+  const visible = view === 'active' ? active : archived
+  const selected = visible.find((booking) => booking.id === selectedId) ?? visible[0] ?? null
   const isAdmin = role === 'admin'
+  const now = useNow(60_000)
+  const today = toDateOnly(now)
+  const selectedIsPast = selected ? selected.bookingDate < today : false
   const mapUrl =
     selected?.owner.latitude != null && selected.owner.longitude != null
       ? `https://www.openstreetmap.org/?mlat=${selected.owner.latitude}&mlon=${selected.owner.longitude}#map=16/${selected.owner.latitude}/${selected.owner.longitude}`
@@ -77,6 +93,18 @@ export function BookingsScreen({
     setMoveDate(booking.bookingDate)
     setMoveSlot(booking.slot)
     setLocalError(null)
+  }
+
+  function toggleView() {
+    const next = view === 'active' ? 'archive' : 'active'
+    const list = next === 'active' ? active : archived
+    setView(next)
+    setLocalError(null)
+    if (list[0]) {
+      choose(list[0])
+    } else {
+      setSelectedId('')
+    }
   }
 
   async function run(action: () => Promise<void>) {
@@ -126,6 +154,16 @@ export function BookingsScreen({
     })
   }
 
+  async function restore() {
+    if (!selected) return
+    const id = selected.id
+    await run(async () => {
+      await onRestore(id)
+      setView('active')
+      setSelectedId(id)
+    })
+  }
+
   return (
     <div className="page">
       <div className="bookings-head">
@@ -136,10 +174,24 @@ export function BookingsScreen({
             Call the owner, confirm the booking, and the scheduled batch enters the queue.
           </p>
         </div>
-        <span className="status-pill status-pill--neutral">
-          <span className="status-pill__dot" aria-hidden="true" />
-          {active.length} active
-        </span>
+        <div className="bookings-head__actions">
+          <span className="status-pill status-pill--neutral">
+            <span className="status-pill__dot" aria-hidden="true" />
+            {active.length} active
+          </span>
+          <button
+            aria-pressed={view === 'archive'}
+            className={`button button--ghost button--small${
+              view === 'archive' ? ' button--selected' : ''
+            }`}
+            onClick={toggleView}
+            type="button"
+          >
+            <Archive size={14} aria-hidden="true" />
+            {view === 'archive' ? 'Back to active' : 'Archive'}
+            {view === 'active' && archived.length > 0 ? ` (${archived.length})` : ''}
+          </button>
+        </div>
       </div>
 
       {error ? <div className="inline-error">{error}</div> : null}
@@ -157,11 +209,20 @@ export function BookingsScreen({
         <div className="bookings-grid">
           <section className="panel bookings-list">
             <div className="panel__heading">
-              <h2>Booking list</h2>
-              <span className="muted">{bookings.length} total</span>
+              <h2>{view === 'active' ? 'Booking list' : 'Archived bookings'}</h2>
+              <span className="muted">
+                {visible.length} {view === 'active' ? 'active' : 'closed'}
+              </span>
             </div>
             <div className="booking-admin-list">
-              {bookings.map((booking) => (
+              {visible.length === 0 ? (
+                <p className="muted bookings-empty-note">
+                  {view === 'active'
+                    ? 'No active bookings. Closed bookings are kept in the archive.'
+                    : 'The archive is empty.'}
+                </p>
+              ) : null}
+              {visible.map((booking) => (
                 <button
                   className={`booking-admin-row ${
                     selected?.id === booking.id ? 'booking-admin-row--active' : ''
@@ -351,6 +412,34 @@ export function BookingsScreen({
                 </div>
               ) : null}
 
+              {isAdmin && selected.status === 'cancelled' ? (
+                <div className="booking-admin-section">
+                  <h3>Restore this booking</h3>
+                  {selectedIsPast ? (
+                    <p className="muted">
+                      This date has passed. The owner needs to make a new booking from their
+                      calendar.
+                    </p>
+                  ) : (
+                    <>
+                      <p className="muted">
+                        Restoring returns the booking to Requested. Call the owner and confirm it
+                        again before it re-enters the queue.
+                      </p>
+                      <button
+                        className="button button--ghost"
+                        disabled={busy}
+                        onClick={restore}
+                        type="button"
+                      >
+                        <RotateCcw size={14} aria-hidden="true" />
+                        Restore booking
+                      </button>
+                    </>
+                  )}
+                </div>
+              ) : null}
+
               {isAdmin &&
               (selected.status === 'requested' || selected.status === 'confirmed') ? (
                 <details className="booking-admin-section">
@@ -374,7 +463,15 @@ export function BookingsScreen({
                 </details>
               ) : null}
             </section>
-          ) : null}
+          ) : (
+            <section className="panel booking-admin-detail">
+              <p className="muted">
+                {view === 'active'
+                  ? 'Select an active booking to see the owner and the confirmation call.'
+                  : 'Select an archived booking to see its details.'}
+              </p>
+            </section>
+          )}
         </div>
       )}
     </div>
