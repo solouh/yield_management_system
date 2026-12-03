@@ -59,7 +59,12 @@ jobs:
               ['🚧 In progress / blockers', read('In progress / blockers')],
               ['🧪 QA questions', read('QA questions')],
               ['⏭️ Next', read('Next')],
-              ['🛠️ Stack', read('Stack')]
+              ['🏗️ Architecture', read('Architecture')],
+              ['🛠️ Tech stack', read('Tech stack')],
+              ['🗄️ Data & database', read('Data & database')],
+              ['🚀 Build & run', read('Build & run')],
+              ['🔐 Security & roles', read('Security & roles')],
+              ['🧭 Key decisions', read('Key decisions')]
             ]
               .filter(([, value]) => value)
               .map(([name, value]) => ({ name, value: clip(value), inline: false }));
