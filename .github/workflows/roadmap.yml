@@ -1,10 +1,10 @@
-name: Roadmap snapshot
+name: Project status
 
 on:
   push:
     branches: [main]
     paths:
-      - README.md
+      - PROJECT_STATUS.md
   workflow_dispatch:
   schedule:
     - cron: '0 2 * * 1'   # Monday 10:00 Asia/Singapore (UTC+8)
@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Restore roadmap message id
+      - name: Restore status message id
         uses: actions/cache/restore@v4
         with:
           path: .roadmap-message-id
@@ -28,54 +28,49 @@ jobs:
           restore-keys: |
             roadmap-message-
 
-      - name: Update the single roadmap message
+      - name: Update the single project-status message
         if: env.DISCORD_WEBHOOK != ''
         uses: actions/github-script@v7
         with:
           script: |
             const fs = require('fs');
-            const readme = fs.readFileSync('README.md', 'utf8').replace(/\r/g, '');
+            const status = fs.readFileSync('PROJECT_STATUS.md', 'utf8').replace(/\r/g, '');
 
-            const whatStart = readme.indexOf('## What it does');
-            const whatEnd = readme.indexOf('## Run it');
-            if (whatStart < 0) throw new Error('README section "## What it does" not found');
+            const sections = new Map();
+            let current = null;
+            for (const rawLine of status.split('\n')) {
+              const line = rawLine.trim();
+              const heading = line.match(/^##\s+(.+)$/);
+              if (heading) {
+                current = heading[1].trim();
+                sections.set(current, []);
+                continue;
+              }
+              if (current && line) sections.get(current).push(line);
+            }
 
-            const titleStart = readme.indexOf('# YieldTrack');
-            const intro = readme.slice(titleStart + '# YieldTrack'.length, whatStart).trim();
-            const goal = intro.split(/\n\s*\n/)[0].replace(/\s+/g, ' ').trim();
-
-            const implemented = readme
-              .slice(whatStart + '## What it does'.length, whatEnd > whatStart ? whatEnd : readme.length)
-              .trim();
-            const featureNames = [...implemented.matchAll(/^- \*\*(.+?)\*\*/gm)].map((match) => match[1]);
-            const features = featureNames.length
-              ? featureNames.map((name) => `• ${name}`).join('\n')
-              : implemented;
-
-            const tech = [
-              /Windows 10\/11/.test(readme) ? 'Windows 10/11' : null,
-              /WPF/.test(readme) ? 'WPF' : null,
-              /\.NET 8/.test(readme) ? '.NET 8' : null,
-              /SQLite/.test(readme) ? 'SQLite' : null,
-              /EF Core/.test(readme) ? 'EF Core' : null,
-              /QuestPDF/.test(readme) ? 'QuestPDF' : null,
-              /LiveCharts2/.test(readme) ? 'LiveCharts2' : null,
-              /CommunityToolkit\.Mvvm/.test(readme) ? 'CommunityToolkit.Mvvm' : null
-            ].filter(Boolean).join(' · ');
-
+            const read = (name) => (sections.get(name) ?? []).join('\n').trim();
             const clip = (text, max = 1024) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
             const repoUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}`;
+
+            const fields = [
+              ['✅ Working now — desktop', read('Working now — desktop')],
+              ['✅ Working now — owner website', read('Working now — owner website')],
+              ['🚧 In progress / blockers', read('In progress / blockers')],
+              ['🧪 QA questions', read('QA questions')],
+              ['⏭️ Next', read('Next')],
+              ['🛠️ Stack', read('Stack')]
+            ]
+              .filter(([, value]) => value)
+              .map(([name, value]) => ({ name, value: clip(value), inline: false }));
+
             const body = {
               embeds: [{
-                title: '📌 YieldTrack — current implementation',
-                description: `Concise snapshot generated from README.md.\nUpdated from commit \`${context.sha.slice(0, 7)}\` · [README](${repoUrl}/blob/${context.sha}/README.md)`,
-                color: 0x3498db,
-                fields: [
-                  { name: '🎯 Project goal', value: clip(goal || 'Not found in README.md'), inline: false },
-                  { name: '🛠️ Tech stack', value: clip(tech || 'Not found in README.md'), inline: false },
-                  { name: '✅ Implemented', value: clip(features || 'Not found in README.md'), inline: false }
-                ],
-                footer: { text: 'Auto-generated from README.md' },
+                title: '📌 YieldTrack — project status',
+                description: `${read('Focus')}\n\nUpdated from commit \`${context.sha.slice(0, 7)}\` · [PROJECT_STATUS.md](${repoUrl}/blob/${context.sha}/PROJECT_STATUS.md)`,
+                color: 0x1fc7a9,
+                fields,
+                footer: { text: 'Updated automatically from PROJECT_STATUS.md' },
                 timestamp: new Date().toISOString()
               }],
               allowed_mentions: { parse: [] }
@@ -116,7 +111,7 @@ jobs:
             const message = await post.json();
             fs.writeFileSync(statePath, message.id, 'utf8');
 
-      - name: Save roadmap message id
+      - name: Save status message id
         if: always() && hashFiles('.roadmap-message-id') != ''
         uses: actions/cache/save@v4
         with:
