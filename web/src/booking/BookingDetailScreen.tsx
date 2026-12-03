@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, CalendarClock, Check, PhoneCall } from 'lucide-react'
+import { ArrowLeft, CalendarClock, PhoneCall } from 'lucide-react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { formatDate } from '../domain/time'
-import { BATCH_STAGES, stageLabel } from '../domain/stages'
+import { stageLabel } from '../domain/stages'
 import { loadBookingStage, loadBookings, requestBookingChange } from './api'
 import { useBookingAuth } from './BookingContext'
 import { BookingStatusBadge } from './BookingStatusBadge'
+import { BookingStageTimeline } from './BookingStageTimeline'
 import { formatDayLong, todayIso } from './date'
 import type { Booking, BookingStage } from './types'
 import { BOOKING_SLOTS, slotLabel } from './types'
@@ -199,29 +200,7 @@ export function BookingDetailScreen() {
 
         {stage ? (
           <>
-            <ol className="booking-stage-list">
-              {BATCH_STAGES.map((item) => {
-                const done = stage.completedStages.includes(item.id)
-                const current = stage.currentStage === item.id
-                return (
-                  <li
-                    className={[
-                      'booking-stage',
-                      done ? 'booking-stage--done' : '',
-                      current ? 'booking-stage--current' : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                    key={item.id}
-                  >
-                    <span className="booking-stage__dot">
-                      {done ? <Check size={11} aria-hidden="true" /> : item.id + 1}
-                    </span>
-                    {item.label}
-                  </li>
-                )
-              })}
-            </ol>
+            <BookingStageTimeline stage={stage} />
             <p className="muted">
               Current stage: <strong>{stageLabel(stage.currentStage)}</strong>
               {stage.updatedAt ? ` · updated ${formatDate(stage.updatedAt)}` : ''}

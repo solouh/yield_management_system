@@ -5,19 +5,74 @@ export interface BatchStage {
   key: string
   label: string
   shortLabel: string
+  description: string
 }
 
 /** Stable stage numbers shared with the desktop app. Never renumber. */
 export const BATCH_STAGES: readonly BatchStage[] = [
-  { id: 0, key: 'pickup', label: 'Pickup', shortLabel: 'Pickup' },
-  { id: 1, key: 'arrival', label: 'Arrival', shortLabel: 'Arrival' },
-  { id: 2, key: 'monitor', label: 'Monitor', shortLabel: 'Monitor' },
-  { id: 3, key: 'slaughter', label: 'Slaughter', shortLabel: 'Slaughter' },
-  { id: 4, key: 'yieldHarvest', label: 'Organ harvest', shortLabel: 'Harvest' },
-  { id: 5, key: 'hanging', label: 'Hanging', shortLabel: 'Hanging' },
-  { id: 6, key: 'cuttingPacking', label: 'Cutting & packing', shortLabel: 'Cutting' },
-  { id: 7, key: 'frozen', label: 'Frozen', shortLabel: 'Frozen' },
-  { id: 8, key: 'returned', label: 'Returned', shortLabel: 'Returned' },
+  {
+    id: 0,
+    key: 'pickup',
+    label: 'Pickup',
+    shortLabel: 'Pickup',
+    description: 'Your animals are collected from the farm and checked against the booking.',
+  },
+  {
+    id: 1,
+    key: 'arrival',
+    label: 'Arrival',
+    shortLabel: 'Arrival',
+    description: 'The truck is received at the slaughterhouse and the head count is checked in.',
+  },
+  {
+    id: 2,
+    key: 'monitor',
+    label: 'Monitor',
+    shortLabel: 'Monitor',
+    description: 'The animals are rested and watched before slaughter.',
+  },
+  {
+    id: 3,
+    key: 'slaughter',
+    label: 'Slaughter',
+    shortLabel: 'Slaughter',
+    description: 'The slaughter line runs and each animal is inspected.',
+  },
+  {
+    id: 4,
+    key: 'yieldHarvest',
+    label: 'Organ harvest',
+    shortLabel: 'Harvest',
+    description: 'Edible organs are collected and recorded for your batch.',
+  },
+  {
+    id: 5,
+    key: 'hanging',
+    label: 'Hanging',
+    shortLabel: 'Hanging',
+    description: 'Carcasses are hung to chill before cutting.',
+  },
+  {
+    id: 6,
+    key: 'cuttingPacking',
+    label: 'Cutting & packing',
+    shortLabel: 'Cutting',
+    description: 'Carcasses are cut to your order, weighed and packed.',
+  },
+  {
+    id: 7,
+    key: 'frozen',
+    label: 'Frozen',
+    shortLabel: 'Frozen',
+    description: 'Packed cuts are frozen and held ready for collection.',
+  },
+  {
+    id: 8,
+    key: 'returned',
+    label: 'Returned',
+    shortLabel: 'Returned',
+    description: 'Your packed order is ready for collection or has been returned.',
+  },
 ]
 
 export type StageState = 'completed' | 'current' | 'upcoming'

@@ -253,88 +253,101 @@ export function BookingCalendarScreen() {
         </div>
       </section>
 
-      {selectedDate ? (
-        <section className="panel booking-slot-panel">
-          <div className="panel__heading">
-            <h2>{formatDayLong(selectedDate)}</h2>
-            <span className="muted">{info?.booked ?? 0} of {DAILY_CAPACITY} booked</span>
-          </div>
+      <section className="panel booking-slot-panel">
+        <div className="panel__heading">
+          <h2>{selectedDate ? formatDayLong(selectedDate) : 'Pick a day'}</h2>
+          <span className="muted">
+            {selectedDate
+              ? `${info?.booked ?? 0} of ${DAILY_CAPACITY} booked`
+              : `${DAILY_CAPACITY} slots per day`}
+          </span>
+        </div>
 
-          <div className="booking-slot-grid">
-            {BOOKING_SLOTS.map((slot) => {
-              const taken = info?.takenSlots.includes(slot.value) ?? false
-              const passed = slotPassed(slot.value)
-              const unavailable = taken || passed
-              const active = selectedSlot === slot.value
-              return (
-                <button
-                  className={[
-                    'booking-slot',
-                    unavailable ? 'booking-slot--taken' : '',
-                    active ? 'booking-slot--active' : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                  disabled={unavailable || !complete}
-                  key={slot.value}
-                  onClick={() => {
-                    setSelectedSlot(slot.value)
-                    setSuccess(null)
-                  }}
-                  type="button"
-                >
-                  <strong>{slot.label}</strong>
-                  <span>{taken ? 'Booked' : passed ? 'Closed' : 'Open'}</span>
-                </button>
-              )
-            })}
-          </div>
-
-          {selectedSlot !== null ? (
-            <form className="booking-form" onSubmit={submit}>
-              <div className="booking-form__grid">
-                <label className="field">
-                  <span>Animal kind</span>
-                  <select
-                    onChange={(event) => setAnimalKind(event.target.value)}
-                    value={animalKind}
+        <div className="booking-slot-grid">
+          {selectedDate
+            ? BOOKING_SLOTS.map((slot) => {
+                const taken = info?.takenSlots.includes(slot.value) ?? false
+                const passed = slotPassed(slot.value)
+                const unavailable = taken || passed
+                const active = selectedSlot === slot.value
+                return (
+                  <button
+                    className={[
+                      'booking-slot',
+                      unavailable ? 'booking-slot--taken' : '',
+                      active ? 'booking-slot--active' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    disabled={unavailable || !complete}
+                    key={slot.value}
+                    onClick={() => {
+                      setSelectedSlot(slot.value)
+                      setSuccess(null)
+                    }}
+                    type="button"
                   >
-                    <option value="Hog">Hog</option>
-                    <option value="Goat">Goat</option>
-                  </select>
-                </label>
-                <label className="field">
-                  <span>Head count</span>
-                  <input
-                    max={500}
-                    min={1}
-                    onChange={(event) => setHeadCount(event.target.value)}
-                    required
-                    type="number"
-                    value={headCount}
-                  />
-                </label>
-              </div>
+                    <strong>{slot.label}</strong>
+                    <span>{taken ? 'Booked' : passed ? 'Closed' : 'Open'}</span>
+                  </button>
+                )
+              })
+            : BOOKING_SLOTS.map((slot) => (
+                <div className="booking-slot booking-slot--placeholder" key={slot.value}>
+                  <strong>{slot.label}</strong>
+                  <span>Choose a date</span>
+                </div>
+              ))}
+        </div>
+
+        {selectedDate && selectedSlot !== null ? (
+          <form className="booking-form" onSubmit={submit}>
+            <div className="booking-form__grid">
               <label className="field">
-                <span>Notes for the slaughterhouse</span>
-                <textarea
-                  onChange={(event) => setNotes(event.target.value)}
-                  placeholder="Truck access, gate code, special handling…"
-                  rows={3}
-                  value={notes}
+                <span>Animal kind</span>
+                <select
+                  onChange={(event) => setAnimalKind(event.target.value)}
+                  value={animalKind}
+                >
+                  <option value="Hog">Hog</option>
+                  <option value="Goat">Goat</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>Head count</span>
+                <input
+                  max={500}
+                  min={1}
+                  onChange={(event) => setHeadCount(event.target.value)}
+                  required
+                  type="number"
+                  value={headCount}
                 />
               </label>
-              <p className="muted">
-                Booking is binding once the slaughterhouse confirms the call. Cancellation and
-                moves must be requested in the app.
-              </p>
-              <button className="button button--primary" disabled={busy || !complete} type="submit">
-                {busy ? 'Reserving…' : 'Reserve this slot'}
-              </button>
-            </form>
-          ) : null}
-        </section>
-      ) : null}
+            </div>
+            <label className="field">
+              <span>Notes for the slaughterhouse</span>
+              <textarea
+                onChange={(event) => setNotes(event.target.value)}
+                placeholder="Truck access, gate code, special handling…"
+                rows={3}
+                value={notes}
+              />
+            </label>
+            <p className="muted">
+              Booking is binding once the slaughterhouse confirms the call. Cancellation and moves
+              must be requested in the app.
+            </p>
+            <button className="button button--primary" disabled={busy || !complete} type="submit">
+              {busy ? 'Reserving…' : 'Reserve this slot'}
+            </button>
+          </form>
+        ) : null}
+
+        {!selectedDate ? (
+          <p className="muted">Select a day on the calendar to see its pickup windows.</p>
+        ) : null}
+      </section>
       </div>
     </div>
   )
