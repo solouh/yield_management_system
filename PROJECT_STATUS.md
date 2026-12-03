@@ -59,11 +59,24 @@ Team questions: <#1578078182974955530>
 
 ## Tech stack
 
-**Desktop** — Tauri 2, React 19, TypeScript, Vite, Rust, SQLite, argon2, Axum/rustls, jsPDF, ECharts
-**Owner PWA** — React 19, TypeScript, Vite, Supabase JS/Auth/Postgres, Workbox, Leaflet
-**Floor tablet** — Tauri 2 Android, React, Rust, reqwest/rustls, SQLite outbox
-**Legacy** — WPF .NET 8, EF Core, QuestPDF, LiveCharts2
-**CI** — GitHub Actions, Vitest, Cargo tests
+**Frontend**
+Desktop admin — React 19, TypeScript, Vite, Tauri 2 WebView, ECharts, jsPDF
+Owner PWA — React 19, TypeScript, Vite, Workbox, Leaflet, Supabase JS
+Floor tablet — React 19, TypeScript, Tauri 2 Android
+
+**Backend**
+Desktop — Rust, Tauri commands, rusqlite/SQLite, argon2, Axum + rustls (LAN sync)
+Relay — Supabase Auth, Postgres, RLS, SQL RPC functions
+Tablet sync — Rust reqwest/rustls client, SQLite outbox/cache
+
+**Database**
+SQLite on the admin PC (source of truth) + Supabase Postgres (relay/mirror)
+
+**Legacy**
+WPF .NET 8, EF Core, QuestPDF, LiveCharts2
+
+**CI**
+GitHub Actions, Vitest, Cargo tests
 
 ## Data & database
 
