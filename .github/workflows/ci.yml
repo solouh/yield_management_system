@@ -29,8 +29,95 @@ jobs:
       - name: Test
         run: dotnet test YieldTrack.sln --no-build --configuration Release --verbosity normal
 
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build PWA
+        run: npm run build
+
+  desktop:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Test Rust
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+  employee:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: employee
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: employee/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build frontend
+        run: npm run build
+
   notify:
-    needs: build-test
+    needs: [build-test, web, desktop, employee]
     if: always()
     runs-on: ubuntu-latest
     env:
@@ -41,8 +128,13 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const result = '${{ needs.build-test.result }}';
-            const ok = result === 'success';
+            const results = {
+              dotnet: '${{ needs.build-test.result }}',
+              web: '${{ needs.web.result }}',
+              desktop: '${{ needs.desktop.result }}',
+              employee: '${{ needs.employee.result }}',
+            };
+            const ok = Object.values(results).every((result) => result === 'success');
             const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
             const payload = {
               embeds: [{
@@ -51,7 +143,8 @@ jobs:
                 color: ok ? 0x2ecc71 : 0xe74c3c,
                 fields: [
                   { name: 'Commit', value: `\`${context.sha.slice(0, 7)}\``, inline: true },
-                  { name: 'Triggered by', value: context.actor, inline: true }
+                  { name: 'Triggered by', value: context.actor, inline: true },
+                  { name: 'Results', value: Object.entries(results).map(([name, result]) => `${name}: ${result}`).join(' · '), inline: false }
                 ],
                 timestamp: new Date().toISOString()
               }]

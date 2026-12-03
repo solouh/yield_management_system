@@ -1,0 +1,245 @@
+mod auth;
+mod db;
+mod sync;
+
+use auth::{
+    AuditRow, AuthState, AuthStatus, LoginInput, NewUserInput, SetupAdminInput, UpdateUserInput,
+    UserRow,
+};
+use db::{
+    BatchDetailData, BatchOverview, DashboardData, EmployeeSubmissionRow, IngestSubmission,
+    NewBatchInput, OptionRow, OwnerAnimalInput,
+};
+use tauri::State;
+
+#[tauri::command]
+fn auth_status(state: State<'_, AuthState>) -> Result<AuthStatus, String> {
+    auth::status(&state)
+}
+
+#[tauri::command]
+fn auth_setup_admin(
+    state: State<'_, AuthState>,
+    input: SetupAdminInput,
+) -> Result<AuthStatus, String> {
+    auth::setup_admin(&state, input)
+}
+
+#[tauri::command]
+fn auth_login(state: State<'_, AuthState>, input: LoginInput) -> Result<AuthStatus, String> {
+    auth::login(&state, input)
+}
+
+#[tauri::command]
+fn auth_logout(state: State<'_, AuthState>) -> Result<AuthStatus, String> {
+    auth::logout(&state)
+}
+
+#[tauri::command]
+fn auth_change_secret(
+    state: State<'_, AuthState>,
+    new_secret: String,
+) -> Result<AuthStatus, String> {
+    auth::change_secret(&state, new_secret)
+}
+
+#[tauri::command]
+fn list_users(state: State<'_, AuthState>) -> Result<Vec<UserRow>, String> {
+    auth::list_users(&state)
+}
+
+#[tauri::command]
+fn create_user(state: State<'_, AuthState>, input: NewUserInput) -> Result<UserRow, String> {
+    auth::create_user(&state, input)
+}
+
+#[tauri::command]
+fn update_user(state: State<'_, AuthState>, input: UpdateUserInput) -> Result<UserRow, String> {
+    auth::update_user(&state, input)
+}
+
+#[tauri::command]
+fn reset_user_secret(
+    state: State<'_, AuthState>,
+    id: i64,
+    secret: String,
+) -> Result<UserRow, String> {
+    auth::reset_user_secret(&state, id, secret)
+}
+
+#[tauri::command]
+fn list_audit(state: State<'_, AuthState>, limit: i64) -> Result<Vec<AuditRow>, String> {
+    auth::list_audit(&state, limit)
+}
+
+#[tauri::command]
+fn load_dashboard(state: State<'_, AuthState>) -> Result<DashboardData, String> {
+    state.require_operations()?;
+    db::load_dashboard()
+}
+
+#[tauri::command]
+fn list_batches(state: State<'_, AuthState>) -> Result<Vec<BatchOverview>, String> {
+    state.require_operations()?;
+    db::list_batches()
+}
+
+#[tauri::command]
+fn get_batch(state: State<'_, AuthState>, id: i64) -> Result<BatchDetailData, String> {
+    state.require_operations()?;
+    db::get_batch(id)
+}
+
+#[tauri::command]
+fn list_owners(state: State<'_, AuthState>) -> Result<Vec<OptionRow>, String> {
+    state.require_operations()?;
+    db::list_owners()
+}
+
+#[tauri::command]
+fn list_animal_kinds(state: State<'_, AuthState>) -> Result<Vec<OptionRow>, String> {
+    state.require_operations()?;
+    db::list_animal_kinds()
+}
+
+#[tauri::command]
+fn register_batch(
+    state: State<'_, AuthState>,
+    input: NewBatchInput,
+) -> Result<BatchOverview, String> {
+    state.require_operations()?;
+    db::register_batch(input)
+}
+
+#[tauri::command]
+fn save_owner_details(
+    state: State<'_, AuthState>,
+    batch_id: i64,
+    animals: Vec<OwnerAnimalInput>,
+) -> Result<BatchDetailData, String> {
+    state.require_operations()?;
+    db::save_owner_details(batch_id, animals)
+}
+
+#[tauri::command]
+fn reopen_owner_details(
+    state: State<'_, AuthState>,
+    batch_id: i64,
+) -> Result<BatchDetailData, String> {
+    state.require_operations()?;
+    db::reopen_owner_details(batch_id)
+}
+
+#[tauri::command]
+fn start_batch(state: State<'_, AuthState>, id: i64) -> Result<String, String> {
+    state.require_operations()?;
+    db::start_batch(id)
+}
+
+#[tauri::command]
+fn advance_batch(state: State<'_, AuthState>, id: i64) -> Result<String, String> {
+    state.require_operations()?;
+    db::advance_batch(id)
+}
+
+#[tauri::command]
+fn list_submissions(state: State<'_, AuthState>) -> Result<Vec<EmployeeSubmissionRow>, String> {
+    state.require_operations()?;
+    db::list_submissions()
+}
+
+#[tauri::command]
+fn ingest_submission(
+    state: State<'_, AuthState>,
+    submission: IngestSubmission,
+) -> Result<EmployeeSubmissionRow, String> {
+    state.require_admin()?;
+    db::ingest_submission(submission)
+}
+
+#[tauri::command]
+fn approve_submission(
+    state: State<'_, AuthState>,
+    id: String,
+) -> Result<EmployeeSubmissionRow, String> {
+    state.require_operations()?;
+    db::apply_submission(id)
+}
+
+#[tauri::command]
+fn reject_submission(
+    state: State<'_, AuthState>,
+    id: String,
+    note: Option<String>,
+) -> Result<EmployeeSubmissionRow, String> {
+    state.require_operations()?;
+    db::reject_submission(id, note)
+}
+
+#[tauri::command]
+fn sync_status(state: State<'_, AuthState>) -> Result<sync::SyncStatus, String> {
+    state.require_admin()?;
+    Ok(sync::status())
+}
+
+#[tauri::command]
+fn sync_new_code(state: State<'_, AuthState>) -> Result<sync::SyncStatus, String> {
+    state.require_admin()?;
+    Ok(sync::new_code())
+}
+
+#[tauri::command]
+fn sync_revoke_device(state: State<'_, AuthState>, id: String) -> Result<sync::SyncStatus, String> {
+    state.require_admin()?;
+    sync::revoke_device(&id)
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .manage(AuthState::default())
+        .invoke_handler(tauri::generate_handler![
+            auth_status,
+            auth_setup_admin,
+            auth_login,
+            auth_logout,
+            auth_change_secret,
+            list_users,
+            create_user,
+            update_user,
+            reset_user_secret,
+            list_audit,
+            load_dashboard,
+            list_batches,
+            get_batch,
+            list_owners,
+            list_animal_kinds,
+            register_batch,
+            save_owner_details,
+            reopen_owner_details,
+            start_batch,
+            advance_batch,
+            list_submissions,
+            ingest_submission,
+            approve_submission,
+            reject_submission,
+            sync_status,
+            sync_new_code,
+            sync_revoke_device
+        ])
+        .setup(|app| {
+            if cfg!(debug_assertions) {
+                app.handle().plugin(
+                    tauri_plugin_log::Builder::default()
+                        .level(log::LevelFilter::Info)
+                        .build(),
+                )?;
+            }
+            if let Err(error) = sync::start() {
+                log::error!("Tablet sync server did not start: {error}");
+            }
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while building tauri application");
+}

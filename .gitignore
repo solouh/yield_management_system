@@ -9,6 +9,7 @@ dist/
 *.db-wal
 *.db-shm
 *.log
+node_modules/
 TestResults/
 
 # Obsidian local configuration (vault notes are tracked)

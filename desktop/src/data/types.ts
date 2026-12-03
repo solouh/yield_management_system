@@ -1,0 +1,196 @@
+import type {
+  BatchStatus,
+  InspectionStatus,
+  StageRecord,
+  StorageType,
+  WeightUnit,
+  YieldLine,
+} from '../domain/types'
+
+export interface BatchOverview {
+  id: number
+  batchNumber: string
+  ownerName: string
+  kindName: string
+  headCount: number
+  status: BatchStatus
+  receivedDate: string
+  createdAt: string
+  completedAt: string | null
+  currentStage: number | null
+  currentStageStartedAt: string | null
+  ownerDetailsLocked: boolean
+  animalCount: number
+  liveWeightKg: number
+  carcassWeightKg: number
+  cutWeightKg: number
+  packages: number
+  updatedAt: string
+}
+
+export interface ExpiryAlert {
+  lineId: number
+  batchId: number
+  batchNumber: string
+  ownerName: string
+  cutName: string
+  expiryDate: string
+  daysLeft: number
+  weightKg: number
+  packages: number
+}
+
+export interface DashboardData {
+  operationName: string
+  weightUnit: WeightUnit
+  active: BatchOverview | null
+  queue: BatchOverview[]
+  recentCompleted: BatchOverview[]
+  expiringSoon: ExpiryAlert[]
+  pendingSubmissions: number
+}
+
+export interface AnimalRow {
+  id: number
+  sequence: number
+  tagNumber: string | null
+  liveWeightKg: number
+  hotCarcassKg: number | null
+  slaughterDate: string | null
+  inspectionStatus: InspectionStatus
+  inspectionNotes: string | null
+  notes: string | null
+}
+
+export interface YieldLineRow extends YieldLine {
+  id: number
+  animalId: number
+  sequence: number
+}
+
+export interface BatchDetailData {
+  overview: BatchOverview
+  stages: StageRecord[]
+  animals: AnimalRow[]
+  yieldLines: YieldLineRow[]
+}
+
+export type AnimalCondition = 'healthy' | 'limping' | 'dead'
+
+export interface SubmissionAnimal {
+  tagNumber: string | null
+  liveWeightKg: number
+  condition: AnimalCondition
+}
+
+export interface OwnerAnimalInput {
+  tagNumber: string
+  liveWeightKg: number
+}
+
+export interface EmployeeSubmission {
+  id: string
+  deviceId: string
+  batchId: number
+  batchNumber: string
+  ownerName: string
+  kindName: string
+  headCount: number
+  deadCount: number
+  animals: SubmissionAnimal[]
+  notes: string | null
+  recordedAt: string
+  receivedAt: string
+  status: 0 | 1 | 2
+  reviewNote: string | null
+  appliedAt: string | null
+  recordedById?: number | null
+  recordedByName?: string | null
+}
+
+export interface SyncDevice {
+  id: string
+  name: string
+  role: string
+  pairedAt: string
+  lastSeenAt: string | null
+  revokedAt: string | null
+}
+
+export interface SyncStatus {
+  running: boolean
+  url: string
+  pairingCode: string
+  expiresAt: number
+  fingerprint: string
+  error: string | null
+  devices: SyncDevice[]
+}
+
+export interface OptionRow {
+  id: number
+  name: string
+}
+
+export interface NewBatchInput {
+  ownerId: number
+  animalKindId: number
+  receivedDate: string
+  headCount: number
+  notes: string | null
+}
+
+export type UserRole = 'admin' | 'supervisor' | 'floor'
+
+export interface SessionUser {
+  id: number
+  username: string
+  displayName: string
+  role: UserRole
+  mustChangeSecret: boolean
+}
+
+export interface AuthStatus {
+  needsSetup: boolean
+  user: SessionUser | null
+}
+
+export interface UserRow {
+  id: number
+  username: string
+  displayName: string
+  role: UserRole
+  isActive: boolean
+  mustChangeSecret: boolean
+  hasPassword: boolean
+  hasPin: boolean
+  lastLoginAt: string | null
+  createdAt: string
+}
+
+export interface NewUserInput {
+  username: string
+  displayName: string
+  role: UserRole
+  secret: string
+}
+
+export interface UpdateUserInput {
+  id: number
+  displayName: string
+  role: UserRole
+  isActive: boolean
+  newSecret: string | null
+}
+
+export interface AuditRow {
+  id: number
+  username: string | null
+  action: string
+  entityType: string | null
+  entityId: string | null
+  detailsJson: string | null
+  createdAt: string
+}
+
+export type { BatchStatus, InspectionStatus, StageRecord, StorageType, WeightUnit }

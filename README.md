@@ -4,7 +4,8 @@ Desktop yield and traceability system for a custom slaughterhouse. Track incomin
 batches of hogs and goats by owner, record live and carcass weights, log packed
 cuts with automatic expiry dates, and review yield performance by owner and batch.
 
-Built for Windows with WPF on .NET 8. Data stays local in SQLite.
+Built for Windows. The current working app is WPF on .NET 8; the Tauri 2
+re-platform in `desktop/` reads the same local SQLite database. Data stays local.
 
 ## What it does
 
@@ -63,10 +64,109 @@ To explore with demo owners, batches and yield records, use
 dotnet run --project src\YieldTrack.Desktop\YieldTrack.Desktop.csproj -- --seed-demo
 ```
 
+## Owner app preview
+
+A phone-first PWA for batch owners lives in `web/`. It uses the same light/dark
+palette, Poppins typeface and nine-stage model as the desktop app, with local demo
+data for now.
+
+The interim owner sheet is at `/entry`:
+
+```text
+/entry?batch=B-2026-0008&owner=Green%20Valley%20Farm&kind=Hog&head=6
+```
+
+It saves a draft, accepts pasted `TAG, WEIGHT` rows, and can copy or download the
+list for the admin to import. Online submission will switch to the Supabase bridge
+when it is connected.
+
+### Online bridge (planned)
+
+The production path is a Supabase bridge: the owner PWA writes the tag + weight
+list there, the admin syncs it into local SQLite, and stage changes flow back to
+the owner. Supabase is not authenticated in this environment yet, so the current
+build uses the local owner sheet and admin paste/import. The local SQLite database
+remains the source of truth.
+
+```bat
+cd web
+npm install
+npm run dev -- --host
+```
+
+The build is installable and works offline once loaded:
+
+```bat
+npm run build
+npm run preview
+```
+
+See `web/README.md` for the preview flow and test commands.
+
+## Tauri desktop preview
+
+`desktop/` is the re-platform of the WPF app on Tauri 2 + React + Rust. It opens
+the real SQLite database at `%LOCALAPPDATA%\YieldTrack\yieldtrack.db` and covers
+the dashboard, batch book and batch record. The admin can register a batch, enter
+or paste the owner's tag + live weight list, lock those details, start the batch,
+advance stages, and review a tablet arrival into animal rows. The admin app also
+runs the LAN sync hub for paired employee tablets. Local Admin, Supervisor and
+Floor accounts are managed on the PC. The WPF app remains the working app until
+parity.
+
+```bat
+run-desktop.cmd
+```
+
+See `desktop/README.md` for prerequisites, tests and build steps.
+
+## Android floor app
+
+`employee/` is the separate employee tablet app. It only handles the current
+arrival batch: the owner's locked tag and live-weight list, with a condition per
+tag of **Healthy / Limping / Dead**. No weights are entered on the floor. Staff
+sign in with a local PIN synced from the admin PC; the app records who submitted
+the arrival. It saves to local SQLite, syncs over pinned HTTPS to the admin PC and
+queues arrivals when offline. It cannot see the dashboard, queue, owners,
+analytics or any admin workspace.
+
+```bat
+run-employee.cmd          # desktop preview
+build-employee-android.cmd  # debug Android APK
+```
+
+See `employee/README.md` for pairing, Android prerequisites and APK install steps.
+
+## Local accounts
+
+- The first launch creates the Admin account; there is no default password.
+- **Admin** manages accounts, settings, backups and sync.
+- **Supervisor** runs the daily batches and approvals, but cannot manage accounts.
+- **Floor staff** sign in on the arrival tablet with a 4–6 digit PIN.
+- Passwords and PINs are stored as Argon2id hashes, never plain text.
+- Five failed desktop sign-ins lock the account for five minutes.
+- Login, account changes, stage changes and approvals are written to `AuditLog`.
+- Accounts are local to the admin PC. No account data is sent to the internet.
+- Floor accounts sync to paired tablets over the pinned LAN connection. The tablet
+  keeps the account PIN hashes it needs to sign in offline; accounts older than 30
+  days require a refresh from the admin PC.
+- SQLCipher database encryption is deferred until the WPF app is retired, because
+  encrypting the shared SQLite file would make WPF unable to open it.
+
 ## Tests
 
 ```bat
 dotnet test
+
+cd web
+npm test
+
+cd ..\desktop
+npm test
+cargo test --manifest-path src-tauri\Cargo.toml
+
+cd ..\employee
+npm test
 ```
 
 The domain tests cover yield math, shelf-life rule precedence, batch numbering and
@@ -79,6 +179,9 @@ src/YieldTrack.Core       domain entities and calculations (no UI, Android-ready
 src/YieldTrack.Data       EF Core + SQLite, reference seeding and demo data
 src/YieldTrack.Desktop    WPF application (MVVM)
 tests/YieldTrack.Tests    domain unit tests
+web/                      owner PWA preview (React + Vite)
+desktop/                  Tauri desktop re-platform (React + Rust)
+employee/                 Tauri Android floor app (React + Rust)
 ```
 
 The Core project has no WPF or EF dependency, so a future Android companion can
