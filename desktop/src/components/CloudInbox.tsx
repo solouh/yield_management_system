@@ -69,6 +69,9 @@ export function CloudInbox({
                 {submission.animalKind} · {submission.headCount} head ·{' '}
                 {submission.totalWeightKg.toFixed(1)} kg · {relativeTime(submission.submittedAt, now)}
               </span>
+              {submission.weightMode === 'total' ? (
+                <span className="cloud-total-note">One total weight — split evenly across the head count</span>
+              ) : null}
             </div>
             <button
               className="button button--primary button--small"

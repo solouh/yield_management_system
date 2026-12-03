@@ -5,6 +5,8 @@ export interface OwnerAnimal {
   liveWeightKg: number
 }
 
+export type OwnerWeightMode = 'per_tag' | 'total'
+
 export interface OwnerLinkState {
   ok: true
   batchNumber: string
@@ -14,6 +16,7 @@ export interface OwnerLinkState {
   expiresAt: string
   used: boolean
   locked: boolean
+  weightMode: OwnerWeightMode
   animals: OwnerAnimal[]
   submittedAt: string | null
   currentStage: number
@@ -24,6 +27,7 @@ export interface OwnerSubmitResult {
   ok: true
   headCount: number
   totalWeightKg: number
+  weightMode: OwnerWeightMode
   submittedAt: string
 }
 
@@ -74,15 +78,18 @@ async function callRelay<T>(fn: string, body: unknown): Promise<T> {
 }
 
 export async function loadOwnerLink(token: string): Promise<OwnerLinkState> {
-  const result = await callRelay<OwnerLinkState & { error?: string }>('get_owner_link', {
-    p_token_hash: await hashOwnerToken(token),
-  })
+  const result = await callRelay<OwnerLinkState & { error?: string; weightMode?: OwnerWeightMode }>(
+    'get_owner_link',
+    {
+      p_token_hash: await hashOwnerToken(token),
+    },
+  )
 
   if (!result.ok) {
     throw new Error(result.error ?? 'This owner link is invalid or has expired.')
   }
 
-  return result
+  return { ...result, weightMode: result.weightMode ?? 'per_tag' }
 }
 
 export async function submitOwnerAnimals(
@@ -96,6 +103,22 @@ export async function submitOwnerAnimals(
 
   if (!result.ok) {
     throw new Error(result.error ?? 'The list could not be sent. Try again.')
+  }
+
+  return result
+}
+
+export async function submitOwnerTotal(
+  token: string,
+  totalWeightKg: number,
+): Promise<OwnerSubmitResult> {
+  const result = await callRelay<OwnerSubmitResult & { error?: string }>('submit_owner_total', {
+    p_token_hash: await hashOwnerToken(token),
+    p_total_weight_kg: totalWeightKg,
+  })
+
+  if (!result.ok) {
+    throw new Error(result.error ?? 'The total weight could not be sent. Try again.')
   }
 
   return result

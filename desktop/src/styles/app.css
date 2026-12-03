@@ -2732,3 +2732,9 @@ svg {
     grid-template-columns: 1fr;
   }
 }
+
+.cloud-total-note {
+  color: var(--warning);
+  font-size: 10px;
+  font-weight: 600;
+}

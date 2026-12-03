@@ -66,6 +66,7 @@ pub struct CloudSubmission {
     pub animal_kind: String,
     pub head_count: i64,
     pub total_weight_kg: f64,
+    pub weight_mode: String,
     pub submitted_at: String,
     pub animals: Vec<CloudAnimal>,
 }
@@ -84,6 +85,8 @@ struct SubmissionRow {
     id: String,
     head_count: i64,
     total_weight_kg: f64,
+    #[serde(default)]
+    weight_mode: Option<String>,
     submitted_at: String,
     animals: Vec<CloudAnimal>,
     owner_links: LinkRow,
@@ -253,14 +256,24 @@ pub fn create_owner_link(batch_id: i64) -> Result<OwnerLinkInfo, String> {
 pub fn list_submissions() -> Result<Vec<CloudSubmission>, String> {
     let config = load_config()?;
     let client = client(&config)?;
-    let select = "select=id,head_count,total_weight_kg,submitted_at,animals,owner_links(batch_number,owner_name,animal_kind)";
-    let response = client
-        .get(format!(
+    let select_with_mode = "select=id,head_count,total_weight_kg,weight_mode,submitted_at,animals,owner_links(batch_number,owner_name,animal_kind)";
+    let select_base = "select=id,head_count,total_weight_kg,submitted_at,animals,owner_links(batch_number,owner_name,animal_kind)";
+    let url = |select: &str| {
+        format!(
             "{}/rest/v1/owner_submissions?{select}&pulled_at=is.null&order=submitted_at.asc",
             config.url
-        ))
+        )
+    };
+    let response = client
+        .get(url(select_with_mode))
         .send()
         .map_err(network_error)?;
+    // Older deployments do not have weight_mode yet; fall back to per-tag.
+    let response = if response.status().as_u16() == 400 {
+        client.get(url(select_base)).send().map_err(network_error)?
+    } else {
+        response
+    };
     let response = ensure_success(response)?;
     let rows = response
         .json::<Vec<SubmissionRow>>()
@@ -275,6 +288,7 @@ pub fn list_submissions() -> Result<Vec<CloudSubmission>, String> {
             animal_kind: row.owner_links.animal_kind,
             head_count: row.head_count,
             total_weight_kg: row.total_weight_kg,
+            weight_mode: row.weight_mode.unwrap_or_else(|| "per_tag".to_string()),
             submitted_at: row.submitted_at,
             animals: row.animals,
         })

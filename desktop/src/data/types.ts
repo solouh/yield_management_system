@@ -157,6 +157,7 @@ export interface CloudSubmission {
   animalKind: string
   headCount: number
   totalWeightKg: number
+  weightMode: 'per_tag' | 'total'
   submittedAt: string
   animals: CloudAnimal[]
 }

@@ -6,8 +6,10 @@ import {
   loadOwnerLink,
   ownerTokenFromLocation,
   submitOwnerAnimals,
+  submitOwnerTotal,
   type OwnerAnimal,
   type OwnerLinkState,
+  type OwnerWeightMode,
 } from '../data/ownerRelay'
 import { ownerListText, parseOwnerList } from '../domain/ownerList'
 import { BATCH_STAGES, stageLabel } from '../domain/stages'
@@ -66,9 +68,12 @@ export function OwnerEntryScreen() {
   const [pasteText, setPasteText] = useState('')
   const [errors, setErrors] = useState<string[]>([])
   const [status, setStatus] = useState<string | null>(null)
+  const [mode, setMode] = useState<OwnerWeightMode>('per_tag')
+  const [totalInput, setTotalInput] = useState('')
 
   const locked = link?.locked ?? false
   const sent = link?.used ?? false
+  const totalMode = mode === 'total'
 
   useEffect(() => {
     if (!token) return
@@ -78,6 +83,9 @@ export function OwnerEntryScreen() {
         if (cancelled) return
         setLink(state)
         setLoadError(null)
+        setMode(state.weightMode === 'total' ? 'total' : 'per_tag')
+        const sum = state.animals.reduce((total, animal) => total + animal.liveWeightKg, 0)
+        setTotalInput(sum > 0 ? String(Math.round(sum * 10) / 10) : '')
         const stored = state.used ? rowsFromAnimals(state.animals) : loadRows(state.batchNumber, state.headCount)
         setRows(stored.length > 0 ? stored : newRows(state.headCount))
       })
@@ -207,8 +215,63 @@ export function OwnerEntryScreen() {
     setStatus('Downloaded the tag list.')
   }
 
+  function animalsFromTotal(total: number): OwnerAnimal[] {
+    const count = Math.max(1, head)
+    const each = Math.round((total / count) * 10) / 10
+    const prefix = kind.trim().charAt(0).toUpperCase() || 'A'
+    return Array.from({ length: count }, (_, index) => {
+      const weight =
+        index === count - 1
+          ? Math.round((total - each * (count - 1)) * 10) / 10
+          : each
+      return {
+        tagNumber: `${prefix}-${String(index + 1).padStart(3, '0')}`,
+        liveWeightKg: weight,
+      }
+    })
+  }
+
   async function sendToAdmin() {
     if (!token) return
+
+    if (totalMode) {
+      const total = Number(totalInput)
+      if (!Number.isFinite(total) || total <= 0) {
+        setErrors(['Enter the total live weight in kg.'])
+        return
+      }
+      if (total < head * 0.1 || total > head * 2000) {
+        setErrors([`Enter a total between ${(head * 0.1).toFixed(1)} and ${head * 2000} kg for ${head} head.`])
+        return
+      }
+
+      setSubmitting(true)
+      setErrors([])
+      try {
+        await submitOwnerTotal(token, total)
+        const animals = animalsFromTotal(total)
+        setLink((current) =>
+          current
+            ? {
+                ...current,
+                used: true,
+                weightMode: 'total',
+                animals,
+                submittedAt: new Date().toISOString(),
+              }
+            : current,
+        )
+        setRows(rowsFromAnimals(animals))
+        setStatus('Total weight sent. The admin will split it across the head count.')
+      } catch (reason) {
+        setStatus(null)
+        setErrors([reason instanceof Error ? reason.message : String(reason)])
+      } finally {
+        setSubmitting(false)
+      }
+      return
+    }
+
     const animals = validatedAnimals()
     if (!animals) return
 
@@ -216,7 +279,15 @@ export function OwnerEntryScreen() {
     try {
       await submitOwnerAnimals(token, animals)
       setLink((current) =>
-        current ? { ...current, used: true, animals, submittedAt: new Date().toISOString() } : current,
+        current
+          ? {
+              ...current,
+              used: true,
+              weightMode: 'per_tag',
+              animals,
+              submittedAt: new Date().toISOString(),
+            }
+          : current,
       )
       setStatus('Sent to the admin. You can update the list until they receive it.')
     } catch (reason) {
@@ -292,6 +363,63 @@ export function OwnerEntryScreen() {
                 </p>
               ) : null}
 
+              {token ? (
+                <div className="entry-mode" role="group" aria-label="Weight entry mode">
+                  <button
+                    className={!totalMode ? 'entry-mode__button entry-mode__button--active' : 'entry-mode__button'}
+                    disabled={locked}
+                    onClick={() => {
+                      setMode('per_tag')
+                      setErrors([])
+                      setStatus(null)
+                    }}
+                    type="button"
+                  >
+                    One weight per tag
+                  </button>
+                  <button
+                    className={totalMode ? 'entry-mode__button entry-mode__button--active' : 'entry-mode__button'}
+                    disabled={locked}
+                    onClick={() => {
+                      setMode('total')
+                      setErrors([])
+                      setStatus(null)
+                    }}
+                    type="button"
+                  >
+                    One total weight
+                  </button>
+                </div>
+              ) : null}
+
+              {totalMode ? (
+                <div className="entry-total">
+                  <label className="field">
+                    <span>Total live weight for {head} head (kg)</span>
+                    <input
+                      aria-label="Total live weight"
+                      disabled={locked}
+                      inputMode="decimal"
+                      min="0"
+                      onChange={(event) => {
+                        setTotalInput(event.target.value)
+                        setStatus(null)
+                      }}
+                      placeholder="kg"
+                      step="0.1"
+                      type="number"
+                      value={totalInput}
+                    />
+                  </label>
+                  <p className="entry-total__hint">
+                    The total is split evenly across {head} head and tags are generated as{' '}
+                    {kind.trim().charAt(0).toUpperCase()}-001 to{' '}
+                    {kind.trim().charAt(0).toUpperCase()}-{String(head).padStart(3, '0')}. Use
+                    one weight per tag if each animal has its own weight.
+                  </p>
+                </div>
+              ) : (
+                <>
               <div className="entry-toolbar">
                 <button
                   className="button button--ghost button--small"
@@ -399,6 +527,8 @@ export function OwnerEntryScreen() {
                   </tbody>
                 </table>
               </div>
+                </>
+              )}
 
               {errors.length > 0 ? (
                 <div className="inline-error">
@@ -410,13 +540,17 @@ export function OwnerEntryScreen() {
 
               <div className="entry-footer">
                 <span>
-                  {rows.length} rows · {totalWeight.toFixed(1)} kg
+                  {totalMode
+                    ? `${head} head · ${(Number(totalInput) || 0).toFixed(1)} kg total`
+                    : `${rows.length} rows · ${totalWeight.toFixed(1)} kg`}
                 </span>
                 <div className="entry-actions">
-                  <button className="button button--ghost" onClick={copyList} type="button">
-                    <Copy size={14} aria-hidden="true" />
-                    Copy list
-                  </button>
+                  {!totalMode ? (
+                    <button className="button button--ghost" onClick={copyList} type="button">
+                      <Copy size={14} aria-hidden="true" />
+                      Copy list
+                    </button>
+                  ) : null}
                   {token ? (
                     <button
                       className="button button--primary"
@@ -425,7 +559,15 @@ export function OwnerEntryScreen() {
                       type="button"
                     >
                       <Send size={14} aria-hidden="true" />
-                      {submitting ? 'Sending…' : sent ? 'Update list' : 'Send to admin'}
+                      {submitting
+                        ? 'Sending…'
+                        : sent
+                          ? totalMode
+                            ? 'Update total'
+                            : 'Update list'
+                          : totalMode
+                            ? 'Send total'
+                            : 'Send to admin'}
                     </button>
                   ) : (
                     <button className="button button--primary" onClick={downloadCsv} type="button">

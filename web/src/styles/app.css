@@ -1560,11 +1560,35 @@ svg {
 /* ---------- Owner entry sheet ---------- */
 
 .entry-page {
+  --bg: #f6f7f7;
+  --surface: #ffffff;
+  --surface-2: #f1f5f3;
+  --surface-3: #e8eeeb;
+  --text: #171b19;
+  --text-muted: #66716c;
+  --text-faint: #5f6a64;
+  --border: #e3e9e6;
+  --border-soft: #eef3f1;
+  --accent: #1fc7a9;
+  --accent-ink: #087a68;
+  --accent-strong: #0fa88f;
+  --accent-soft: #e3faf4;
+  --accent-contrast: #ffffff;
+  --accent-check: #053b32;
+  --accent-word: #0b9e85;
+  --success: #0f9d6e;
+  --success-soft: #ddf6e8;
+  --warning: #b7791f;
+  --warning-soft: #fbf3d2;
+  --danger: #df5353;
+  --danger-soft: #fde8e8;
+  color-scheme: light;
   min-height: 100vh;
   padding: 24px;
   background:
     radial-gradient(circle at 12% 0%, rgba(31, 199, 169, 0.22), transparent 42%),
     var(--bg);
+  color: #171b19;
 }
 
 .entry-shell {
@@ -3253,4 +3277,54 @@ body:has(.landing-page) {
   .booking-stage-list {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+.entry-mode {
+  display: flex;
+  gap: 4px;
+  margin-top: 14px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.entry-mode__button {
+  flex: 1;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.entry-mode__button--active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-soft);
+}
+
+.entry-mode__button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.entry-total {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.entry-total__hint {
+  color: var(--text-muted);
+  font-size: 10.5px;
+  line-height: 1.5;
 }
