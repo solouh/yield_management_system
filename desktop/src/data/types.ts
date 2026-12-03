@@ -127,6 +127,47 @@ export interface SyncStatus {
   devices: SyncDevice[]
 }
 
+export interface SupabaseStatus {
+  configured: boolean
+  url: string
+  ownerAppUrl: string
+}
+
+export interface SaveSupabaseInput {
+  url: string
+  secretKey: string
+  ownerAppUrl: string
+}
+
+export interface OwnerLinkInfo {
+  url: string
+  batchNumber: string
+  expiresAt: string
+}
+
+export interface CloudAnimal {
+  tagNumber: string
+  liveWeightKg: number
+}
+
+export interface CloudSubmission {
+  id: string
+  batchNumber: string
+  ownerName: string
+  animalKind: string
+  headCount: number
+  totalWeightKg: number
+  submittedAt: string
+  animals: CloudAnimal[]
+}
+
+export interface CloudApplyResult {
+  batchId: number
+  batchNumber: string
+  headCount: number
+  totalWeightKg: number
+}
+
 export interface OptionRow {
   id: number
   name: string

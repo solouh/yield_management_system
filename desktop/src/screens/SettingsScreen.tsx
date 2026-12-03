@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { KeyRound, Laptop, ShieldCheck, Wifi } from 'lucide-react'
+import { Cloud, KeyRound, Laptop, ShieldCheck, Wifi } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { PageHeader } from '../components/PageHeader'
-import type { SyncStatus } from '../data/types'
+import type { SaveSupabaseInput, SupabaseStatus, SyncStatus } from '../data/types'
 import { relativeTime } from '../domain/time'
 
 function minutesLeft(expiresAt: number, now: Date): number {
@@ -11,17 +11,48 @@ function minutesLeft(expiresAt: number, now: Date): number {
 
 export function SettingsScreen({
   status,
+  cloud,
   now,
   onNewCode,
   onRevoke,
+  onSaveCloud,
 }: {
   status: SyncStatus
+  cloud: SupabaseStatus
   now: Date
   onNewCode: () => Promise<void> | void
   onRevoke: (id: string) => Promise<void> | void
+  onSaveCloud: (input: SaveSupabaseInput) => Promise<void>
 }) {
   const [busy, setBusy] = useState(false)
   const [revoking, setRevoking] = useState<string | null>(null)
+  const [cloudUrl, setCloudUrl] = useState(cloud.url)
+  const [cloudSecret, setCloudSecret] = useState('')
+  const [cloudOwnerApp, setCloudOwnerApp] = useState(cloud.ownerAppUrl)
+  const [cloudBusy, setCloudBusy] = useState(false)
+  const [cloudError, setCloudError] = useState<string | null>(null)
+  const [cloudMessage, setCloudMessage] = useState<string | null>(null)
+  const [configured, setConfigured] = useState(cloud.configured)
+
+  async function saveCloud() {
+    setCloudBusy(true)
+    setCloudError(null)
+    setCloudMessage(null)
+    try {
+      await onSaveCloud({
+        url: cloudUrl,
+        secretKey: cloudSecret,
+        ownerAppUrl: cloudOwnerApp,
+      })
+      setCloudSecret('')
+      setConfigured(true)
+      setCloudMessage('Connected. Owner links can be created and received now.')
+    } catch (reason) {
+      setCloudError(reason instanceof Error ? reason.message : String(reason))
+    } finally {
+      setCloudBusy(false)
+    }
+  }
 
   const payload = JSON.stringify({
     v: 1,
@@ -116,6 +147,71 @@ export function SettingsScreen({
               New pairing code
             </button>
           </div>
+        </section>
+
+        <section className="panel">
+          <div className="panel__heading">
+            <h2>
+              <Cloud size={15} aria-hidden="true" />
+              Owner cloud
+            </h2>
+            <span className={`status-pill status-pill--${configured ? 'success' : 'neutral'}`}>
+              <span className="status-pill__dot" aria-hidden="true" />
+              {configured ? 'Connected' : 'Not set up'}
+            </span>
+          </div>
+
+          <p className="muted">
+            The owner app sends tag and live-weight lists through Supabase. The local database stays
+            the source of truth.
+          </p>
+
+          {cloudError ? <div className="inline-error">{cloudError}</div> : null}
+          {cloudMessage ? <div className="inline-success">{cloudMessage}</div> : null}
+
+          <div className="settings-fields">
+            <label className="field">
+              <span>Project URL</span>
+              <input
+                onChange={(event) => setCloudUrl(event.target.value)}
+                placeholder="https://your-project.supabase.co"
+                value={cloudUrl}
+              />
+            </label>
+            <label className="field">
+              <span>Secret key {configured ? '(leave blank to keep the saved key)' : ''}</span>
+              <input
+                autoComplete="off"
+                onChange={(event) => setCloudSecret(event.target.value)}
+                placeholder={configured ? 'Saved locally' : 'sb_secret_…'}
+                type="password"
+                value={cloudSecret}
+              />
+            </label>
+            <label className="field">
+              <span>Owner app address</span>
+              <input
+                onChange={(event) => setCloudOwnerApp(event.target.value)}
+                placeholder="https://owners.yieldtrack.app"
+                value={cloudOwnerApp}
+              />
+            </label>
+          </div>
+
+          <div className="sync-actions">
+            <button
+              className="button button--primary"
+              disabled={cloudBusy}
+              onClick={saveCloud}
+              type="button"
+            >
+              <ShieldCheck size={15} aria-hidden="true" />
+              {cloudBusy ? 'Testing…' : 'Save & test connection'}
+            </button>
+          </div>
+          <p className="muted">
+            The secret key is stored only on this PC, in the YieldTrack settings folder.
+          </p>
         </section>
 
         <section className="panel">

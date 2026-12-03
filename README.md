@@ -137,6 +137,17 @@ build-employee-android.cmd  # debug Android APK
 
 See `employee/README.md` for pairing, Android prerequisites and APK install steps.
 
+## Owner cloud relay
+
+Supabase relays owner tag and live-weight lists; the local SQLite database stays
+authoritative. Run `supabase/migrations/202612030001_owner_relay.sql` once in the
+Supabase SQL Editor, then enter the project URL, secret key and owner app address
+in **Settings → Owner cloud**. A batch can produce a one-time owner link before it
+reaches Arrival. The owner opens the link without an account, enters tags and live
+weights, and sends the list. It appears in **Arrivals → Owner lists**, is applied
+to the local batch, then locks. Stage changes mirror back to the link on a
+best-effort basis.
+
 ## Local accounts
 
 - The first launch creates the Admin account; there is no default password.

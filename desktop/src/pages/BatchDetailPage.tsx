@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import { BatchDetailScreen } from '../screens/BatchDetailScreen'
 import { ErrorState, LoadingState } from '../components/States'
 import { repository } from '../data/repository'
-import type { OwnerAnimalInput } from '../data/types'
+import type { OwnerAnimalInput, OwnerLinkInfo } from '../data/types'
 import { useAsync } from '../hooks/useAsync'
 import { useNow } from '../useNow'
 
@@ -14,6 +14,7 @@ export function BatchDetailPage() {
   const [busy, setBusy] = useState(false)
   const [actionMessage, setActionMessage] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [ownerLink, setOwnerLink] = useState<OwnerLinkInfo | null>(null)
   const load = useCallback(
     () =>
       Number.isFinite(id)
@@ -71,6 +72,23 @@ export function BatchDetailPage() {
     }
   }
 
+  async function createOwnerLink() {
+    setBusy(true)
+    setActionMessage(null)
+    setActionError(null)
+    try {
+      const link = await repository.createOwnerLink(id)
+      setOwnerLink(link)
+      setActionMessage('Owner link created. Send it to the batch owner.')
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : String(reason)
+      setActionError(message)
+      throw new Error(message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   if (!Number.isFinite(id)) {
     return <ErrorState message="That batch id is not valid." />
   }
@@ -88,9 +106,11 @@ export function BatchDetailPage() {
       detail={state.data}
       now={now}
       onAdvance={(batchId) => run(() => repository.advanceBatch(batchId))}
+      onCreateOwnerLink={createOwnerLink}
       onReopenOwnerDetails={reopenOwnerDetails}
       onSaveOwnerDetails={saveOwnerDetails}
       onStart={(batchId) => run(() => repository.startBatch(batchId))}
+      ownerLink={ownerLink}
     />
   )
 }

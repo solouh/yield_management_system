@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { AlertTriangle, Check, HeartPulse, Inbox, Skull, X } from 'lucide-react'
+import { CloudInbox } from '../components/CloudInbox'
 import { PageHeader } from '../components/PageHeader'
-import type { AnimalCondition, EmployeeSubmission } from '../data/types'
+import type { AnimalCondition, CloudSubmission, EmployeeSubmission } from '../data/types'
 import { relativeTime } from '../domain/time'
 import { formatWeight } from '../domain/weightUnits'
 import { WeightUnit } from '../domain/types'
@@ -54,11 +55,21 @@ export function ArrivalsScreen({
   now,
   onApprove,
   onReject,
+  cloudSubmissions = [],
+  cloudLoading = false,
+  cloudError = null,
+  onRefreshCloud,
+  onApplyCloud,
 }: {
   submissions: EmployeeSubmission[]
   now: Date
   onApprove: (id: string) => Promise<void> | void
   onReject: (id: string, note: string) => Promise<void> | void
+  cloudSubmissions?: CloudSubmission[]
+  cloudLoading?: boolean
+  cloudError?: string | null
+  onRefreshCloud?: () => Promise<void> | void
+  onApplyCloud?: (id: string) => Promise<void> | void
 }) {
   const pending = submissions.filter((submission) => submission.status === 0)
   const reviewed = submissions.filter((submission) => submission.status !== 0)
@@ -110,6 +121,17 @@ export function ArrivalsScreen({
         eyebrow="Tablet inbox"
         title="Tablet arrivals"
       />
+
+      {onRefreshCloud && onApplyCloud ? (
+        <CloudInbox
+          error={cloudError}
+          loading={cloudLoading}
+          now={now}
+          onApply={onApplyCloud}
+          onRefresh={onRefreshCloud}
+          submissions={cloudSubmissions}
+        />
+      ) : null}
 
       {submissions.length === 0 ? (
         <section className="empty-state empty-state--large">

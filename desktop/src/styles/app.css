@@ -1153,6 +1153,48 @@ svg {
   align-items: start;
 }
 
+.cloud-inbox {
+  margin-bottom: 18px;
+}
+
+.cloud-inbox__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cloud-submission {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.cloud-submission__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cloud-submission__head > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cloud-submission details {
+  margin-top: 10px;
+}
+
+.cloud-submission summary {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .arrivals-list {
   gap: 10px;
 }
@@ -1790,6 +1832,13 @@ svg {
   grid-column: 1 / -1;
 }
 
+.settings-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
 .sync-panel {
   gap: 14px;
 }
@@ -1982,6 +2031,24 @@ svg {
 
 .owner-table td {
   vertical-align: middle;
+}
+
+.owner-link-value {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.owner-link-value input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  outline: none;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 11.5px;
 }
 
 .owner-tag {

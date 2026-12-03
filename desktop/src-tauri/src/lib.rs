@@ -1,5 +1,6 @@
 mod auth;
 mod db;
+mod supabase;
 mod sync;
 
 use auth::{
@@ -133,13 +134,17 @@ fn reopen_owner_details(
 #[tauri::command]
 fn start_batch(state: State<'_, AuthState>, id: i64) -> Result<String, String> {
     state.require_operations()?;
-    db::start_batch(id)
+    let message = db::start_batch(id)?;
+    supabase::push_stage(id);
+    Ok(message)
 }
 
 #[tauri::command]
 fn advance_batch(state: State<'_, AuthState>, id: i64) -> Result<String, String> {
     state.require_operations()?;
-    db::advance_batch(id)
+    let message = db::advance_batch(id)?;
+    supabase::push_stage(id);
+    Ok(message)
 }
 
 #[tauri::command]
@@ -174,6 +179,49 @@ fn reject_submission(
 ) -> Result<EmployeeSubmissionRow, String> {
     state.require_operations()?;
     db::reject_submission(id, note)
+}
+
+#[tauri::command]
+fn supabase_status(state: State<'_, AuthState>) -> Result<supabase::SupabaseStatus, String> {
+    state.require_admin()?;
+    Ok(supabase::status())
+}
+
+#[tauri::command]
+fn save_supabase_config(
+    state: State<'_, AuthState>,
+    url: String,
+    secret_key: String,
+    owner_app_url: String,
+) -> Result<supabase::SupabaseStatus, String> {
+    state.require_admin()?;
+    supabase::save_config(url, secret_key, owner_app_url)
+}
+
+#[tauri::command]
+fn create_owner_link(
+    state: State<'_, AuthState>,
+    batch_id: i64,
+) -> Result<supabase::OwnerLinkInfo, String> {
+    state.require_operations()?;
+    supabase::create_owner_link(batch_id)
+}
+
+#[tauri::command]
+fn list_cloud_submissions(
+    state: State<'_, AuthState>,
+) -> Result<Vec<supabase::CloudSubmission>, String> {
+    state.require_operations()?;
+    supabase::list_submissions()
+}
+
+#[tauri::command]
+fn apply_cloud_submission(
+    state: State<'_, AuthState>,
+    id: String,
+) -> Result<supabase::CloudApplyResult, String> {
+    state.require_operations()?;
+    supabase::apply_submission(&id)
 }
 
 #[tauri::command]
@@ -223,6 +271,11 @@ pub fn run() {
             ingest_submission,
             approve_submission,
             reject_submission,
+            supabase_status,
+            save_supabase_config,
+            create_owner_link,
+            list_cloud_submissions,
+            apply_cloud_submission,
             sync_status,
             sync_new_code,
             sync_revoke_device

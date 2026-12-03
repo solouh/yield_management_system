@@ -1621,6 +1621,24 @@ svg {
   font-size: 13px;
 }
 
+.entry-stage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.entry-stage strong {
+  color: var(--text);
+}
+
 .entry-toolbar {
   display: flex;
   flex-wrap: wrap;

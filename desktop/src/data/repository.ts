@@ -5,13 +5,18 @@ import type {
   AuthStatus,
   BatchDetailData,
   BatchOverview,
+  CloudApplyResult,
+  CloudSubmission,
   DashboardData,
   EmployeeSubmission,
   NewBatchInput,
   NewUserInput,
   OptionRow,
   OwnerAnimalInput,
+  OwnerLinkInfo,
+  SaveSupabaseInput,
   SessionUser,
+  SupabaseStatus,
   SyncStatus,
   UpdateUserInput,
   UserRow,
@@ -48,6 +53,11 @@ export interface DesktopRepository {
   getSyncStatus(): Promise<SyncStatus>
   newPairingCode(): Promise<SyncStatus>
   revokeDevice(id: string): Promise<SyncStatus>
+  getCloudStatus(): Promise<SupabaseStatus>
+  saveCloudConfig(input: SaveSupabaseInput): Promise<SupabaseStatus>
+  createOwnerLink(batchId: number): Promise<OwnerLinkInfo>
+  listCloudSubmissions(): Promise<CloudSubmission[]>
+  applyCloudSubmission(id: string): Promise<CloudApplyResult>
   isPreview: boolean
 }
 
@@ -81,6 +91,12 @@ let demoSync: SyncStatus = {
       revokedAt: null,
     },
   ],
+}
+
+let demoCloud: SupabaseStatus = {
+  configured: false,
+  url: '',
+  ownerAppUrl: 'http://localhost:5173',
 }
 
 const demoAdmin: SessionUser = {
@@ -365,6 +381,30 @@ const demoRepository: DesktopRepository = {
     }
     return { ...demoSync, devices: [...demoSync.devices] }
   },
+  async getCloudStatus() {
+    return { ...demoCloud }
+  },
+  async saveCloudConfig(input) {
+    demoCloud = {
+      configured: true,
+      url: input.url,
+      ownerAppUrl: input.ownerAppUrl,
+    }
+    return { ...demoCloud }
+  },
+  async createOwnerLink(batchId) {
+    return {
+      url: `http://localhost:5173/entry#t=demo-${batchId}`,
+      batchNumber: 'B-DEMO-0001',
+      expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+    }
+  },
+  async listCloudSubmissions() {
+    return []
+  },
+  async applyCloudSubmission(id) {
+    return { batchId: 0, batchNumber: `cloud-${id}`, headCount: 0, totalWeightKg: 0 }
+  },
 }
 
 const tauriRepository: DesktopRepository = {
@@ -446,6 +486,25 @@ const tauriRepository: DesktopRepository = {
   },
   async revokeDevice(id: string) {
     return invoke<SyncStatus>('sync_revoke_device', { id })
+  },
+  async getCloudStatus() {
+    return invoke<SupabaseStatus>('supabase_status')
+  },
+  async saveCloudConfig(input: SaveSupabaseInput) {
+    return invoke<SupabaseStatus>('save_supabase_config', {
+      url: input.url,
+      secretKey: input.secretKey,
+      ownerAppUrl: input.ownerAppUrl,
+    })
+  },
+  async createOwnerLink(batchId: number) {
+    return invoke<OwnerLinkInfo>('create_owner_link', { batchId })
+  },
+  async listCloudSubmissions() {
+    return invoke<CloudSubmission[]>('list_cloud_submissions')
+  },
+  async applyCloudSubmission(id: string) {
+    return invoke<CloudApplyResult>('apply_cloud_submission', { id })
   },
 }
 

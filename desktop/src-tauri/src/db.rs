@@ -1052,8 +1052,132 @@ pub fn save_owner_details(
     get_batch(batch_id)
 }
 
-pub fn reopen_owner_details(batch_id: i64) -> Result<BatchDetailData, String> {
+pub struct OwnerLinkContext {
+    pub batch_number: String,
+    pub owner_name: String,
+    pub kind_name: String,
+    pub head_count: i64,
+}
+
+pub fn owner_link_context(batch_id: i64) -> Result<OwnerLinkContext, String> {
     let connection = open()?;
+    let row = connection
+        .query_row(
+            "SELECT b.BatchNumber, o.Name, k.Name, b.HeadCount, b.Status,
+                    (SELECT COUNT(*) FROM BatchStageRecords s
+                     WHERE s.BatchId = b.Id AND s.Stage >= 1)
+             FROM Batches b
+             JOIN Owners o ON o.Id = b.OwnerId
+             JOIN AnimalKinds k ON k.Id = b.AnimalKindId
+             WHERE b.Id = ?1",
+            params![batch_id],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, i64>(3)?,
+                    row.get::<_, i64>(4)?,
+                    row.get::<_, i64>(5)?,
+                ))
+            },
+        )
+        .optional()
+        .map_err(|error| format!("Could not read the batch: {error}"))?
+        .ok_or_else(|| format!("Batch {batch_id} was not found."))?;
+
+    if row.4 >= 2 {
+        return Err(format!("{} is already completed or cancelled.", row.0));
+    }
+    if row.5 > 0 {
+        return Err(format!(
+            "Owner details for {} are locked because the batch has reached Arrival. Create the owner link before Arrival.",
+            row.0
+        ));
+    }
+
+    Ok(OwnerLinkContext {
+        batch_number: row.0,
+        owner_name: row.1,
+        kind_name: row.2,
+        head_count: row.3,
+    })
+}
+
+pub struct StageSnapshot {
+    pub batch_number: String,
+    pub current_stage: i64,
+    pub completed_stages: Vec<i64>,
+}
+
+pub fn stage_snapshot(batch_id: i64) -> Result<StageSnapshot, String> {
+    let connection = open()?;
+    let batch_number: String = connection
+        .query_row(
+            "SELECT BatchNumber FROM Batches WHERE Id = ?1",
+            params![batch_id],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|error| format!("Could not read the batch: {error}"))?
+        .ok_or_else(|| format!("Batch {batch_id} was not found."))?;
+
+    let mut statement = connection
+        .prepare("SELECT Stage, CompletedAt FROM BatchStageRecords WHERE BatchId = ?1 ORDER BY Stage")
+        .map_err(|error| format!("Could not read the batch stages: {error}"))?;
+    let rows = statement
+        .query_map(params![batch_id], |row| {
+            Ok((row.get::<_, i64>(0)?, row.get::<_, Option<String>>(1)?))
+        })
+        .map_err(|error| format!("Could not read the batch stages: {error}"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| format!("Could not read the batch stages: {error}"))?;
+
+    let mut completed_stages = Vec::new();
+    let mut open_stage = None;
+    for (stage, completed_at) in rows {
+        if completed_at.is_some() {
+            completed_stages.push(stage);
+        } else if open_stage.is_none() {
+            open_stage = Some(stage);
+        }
+    }
+    let current_stage = resolve_current_stage(&completed_stages, open_stage);
+
+    Ok(StageSnapshot {
+        batch_number,
+        current_stage,
+        completed_stages,
+    })
+}
+
+fn resolve_current_stage(completed_stages: &[i64], open_stage: Option<i64>) -> i64 {
+    match open_stage {
+        Some(stage) => stage,
+        None => completed_stages.iter().copied().max().unwrap_or(0),
+    }
+}
+
+pub fn apply_cloud_owner_list(
+    batch_number: &str,
+    animals: Vec<OwnerAnimalInput>,
+) -> Result<BatchDetailData, String> {
+    let connection = open()?;
+    let batch_id: i64 = connection
+        .query_row(
+            "SELECT Id FROM Batches WHERE BatchNumber COLLATE NOCASE = ?1",
+            params![batch_number],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|error| format!("Could not match the cloud batch: {error}"))?
+        .ok_or_else(|| format!("Batch {batch_number} is not on this PC yet."))?;
+    drop(connection);
+
+    save_owner_details(batch_id, animals)
+}
+
+pub fn reopen_owner_details(batch_id: i64) -> Result<BatchDetailData, String> {    let connection = open()?;
     let (status, stage_count, batch_number): (i64, i64, String) = connection
         .query_row(
             "SELECT b.Status,
@@ -1669,5 +1793,12 @@ mod tests {
             })
             .expect("head count");
         assert_eq!(head_count, 2);
+    }
+
+    #[test]
+    fn resolves_the_current_stage() {
+        assert_eq!(resolve_current_stage(&[], None), 0);
+        assert_eq!(resolve_current_stage(&[0, 1], Some(2)), 2);
+        assert_eq!(resolve_current_stage(&[0, 1, 2, 3], None), 3);
     }
 }

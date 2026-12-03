@@ -1,11 +1,12 @@
 import { ArrowLeft, Check, ClipboardList, Package, Play, Scale } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { OwnerDetailsPanel } from '../components/OwnerDetailsPanel'
+import { OwnerLinkPanel } from '../components/OwnerLinkPanel'
 import { PageHeader } from '../components/PageHeader'
 import { StageStepper } from '../components/StageStepper'
 import { StageTimeline } from '../components/StageTimeline'
 import { StatusPill } from '../components/StatusPill'
-import type { BatchDetailData, OwnerAnimalInput } from '../data/types'
+import type { BatchDetailData, OwnerAnimalInput, OwnerLinkInfo } from '../data/types'
 import { currentStage, progressFor, stageLabel, summarizeInspection } from '../domain/stages'
 import { elapsedText, formatDate, formatDateTime, relativeTime } from '../domain/time'
 import { BatchStatus, WeightUnit } from '../domain/types'
@@ -21,6 +22,8 @@ export function BatchDetailScreen({
   onAdvance,
   onSaveOwnerDetails,
   onReopenOwnerDetails,
+  onCreateOwnerLink,
+  ownerLink = null,
   busy = false,
   actionMessage,
   actionError,
@@ -32,6 +35,8 @@ export function BatchDetailScreen({
   onAdvance?: (id: number) => Promise<void> | void
   onSaveOwnerDetails?: (animals: OwnerAnimalInput[]) => Promise<void>
   onReopenOwnerDetails?: () => Promise<void>
+  onCreateOwnerLink?: () => Promise<void>
+  ownerLink?: OwnerLinkInfo | null
   busy?: boolean
   actionMessage?: string | null
   actionError?: string | null
@@ -140,6 +145,17 @@ export function BatchDetailScreen({
           onReopen={onReopenOwnerDetails}
           onSave={onSaveOwnerDetails}
           key={`${overview.id}-${overview.ownerDetailsLocked}-${animals.map((animal) => animal.tagNumber ?? '').join(',')}`}
+        />
+      ) : null}
+
+      {onCreateOwnerLink &&
+      overview.status !== BatchStatus.Completed &&
+      overview.status !== BatchStatus.Cancelled ? (
+        <OwnerLinkPanel
+          batchNumber={overview.batchNumber}
+          busy={busy}
+          link={ownerLink}
+          onCreate={onCreateOwnerLink}
         />
       ) : null}
 
