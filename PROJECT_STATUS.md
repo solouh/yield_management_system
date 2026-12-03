@@ -4,6 +4,8 @@
 
 Tauri desktop, owner PWA and floor tablet are live. Closing the remaining WPF gaps: floor data entry and customer records.
 
+Team questions: <#1578078182974955530>
+
 ## Working now — desktop
 
 - Tauri admin: dashboard, batches, bookings archive, arrivals, analytics, users/settings
