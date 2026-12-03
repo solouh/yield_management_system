@@ -134,6 +134,14 @@ impl AuthState {
         self.require(&["admin", "supervisor"])
     }
 
+    pub fn require_desktop(&self) -> Result<SessionUser, String> {
+        self.require(&["admin", "supervisor", "booking"])
+    }
+
+    pub fn require_bookings(&self) -> Result<SessionUser, String> {
+        self.require(&["admin", "booking"])
+    }
+
     pub fn require_admin(&self) -> Result<SessionUser, String> {
         self.require(&["admin"])
     }
@@ -373,7 +381,7 @@ pub fn logout(state: &AuthState) -> Result<AuthStatus, String> {
 }
 
 pub fn change_secret(state: &AuthState, new_secret: String) -> Result<AuthStatus, String> {
-    let user = state.require_operations()?;
+    let user = state.require_desktop()?;
     validate_password(&new_secret)?;
     let password_hash = hash_secret(&new_secret)?;
     let connection = db::open()?;
@@ -772,8 +780,8 @@ fn validate_display_name(value: &str) -> Result<String, String> {
 
 fn validate_role(value: &str) -> Result<String, String> {
     match value {
-        "admin" | "supervisor" | "floor" => Ok(value.to_string()),
-        _ => Err("Choose Admin, Supervisor or Floor staff.".to_string()),
+        "admin" | "supervisor" | "booking" | "floor" => Ok(value.to_string()),
+        _ => Err("Choose Admin, Supervisor, Booking officer or Floor staff.".to_string()),
     }
 }
 

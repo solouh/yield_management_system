@@ -1,3 +1,5 @@
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../lib/supabaseConfig'
+
 export interface OwnerAnimal {
   tagNumber: string
   liveWeightKg: number
@@ -31,12 +33,8 @@ interface RelayLocation {
 }
 
 // Publishable keys are safe to ship in the browser; RLS and the relay functions gate access.
-const SUPABASE_URL =
-  (import.meta.env.VITE_SUPABASE_URL as string | undefined) ??
-  'https://ifbjybxkogkjngvdnbmy.supabase.co'
-const SUPABASE_ANON_KEY =
-  (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ??
-  'sb_publishable_12lrZRRJVE-i5FTFNOFo6w_jQhngocy'
+const RELAY_URL = SUPABASE_URL
+const RELAY_ANON_KEY = SUPABASE_ANON_KEY
 
 export function ownerTokenFromLocation(location: RelayLocation): string | null {
   const fromHash = new URLSearchParams(location.hash.replace(/^#/, '')).get('t')?.trim()
@@ -56,10 +54,10 @@ export async function hashOwnerToken(token: string): Promise<string> {
 async function callRelay<T>(fn: string, body: unknown): Promise<T> {
   let response: Response
   try {
-    response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    response = await fetch(`${RELAY_URL}/rest/v1/rpc/${fn}`, {
       method: 'POST',
       headers: {
-        apikey: SUPABASE_ANON_KEY,
+        apikey: RELAY_ANON_KEY,
         'content-type': 'application/json',
       },
       body: JSON.stringify(body),

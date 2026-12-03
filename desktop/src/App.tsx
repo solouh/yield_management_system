@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { BarChart3, CalendarClock, Users } from 'lucide-react'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
 import { ErrorState, LoadingState } from './components/States'
 import type { AuthStatus } from './data/types'
 import { repository } from './data/repository'
 import { BatchDetailPage } from './pages/BatchDetailPage'
 import { BatchesPage } from './pages/BatchesPage'
+import { BookingsPage } from './pages/BookingsPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { ArrivalsPage } from './pages/ArrivalsPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -112,6 +113,8 @@ export default function App() {
 
   const user = auth.user
   const isAdmin = user.role === 'admin'
+  const isOps = user.role === 'admin' || user.role === 'supervisor'
+  const isBooking = user.role === 'admin' || user.role === 'booking'
 
   if (user.mustChangeSecret) {
     return <ChangeSecretScreen displayName={user.displayName} onChange={changeSecret} />
@@ -126,43 +129,62 @@ export default function App() {
       session={user}
     >
       <Routes>
-        <Route element={<DashboardPage />} path="/" />
-        <Route element={<BatchesPage />} path="/batches" />
-        <Route element={<BatchDetailPage />} path="/batches/:batchId" />
-        <Route element={<ArrivalsPage />} path="/arrivals" />
+        <Route
+          element={isOps ? <DashboardPage /> : <Navigate replace to="/bookings" />}
+          path="/"
+        />
+        <Route element={isOps ? <BatchesPage /> : <RestrictedScreen />} path="/batches" />
+        <Route element={isOps ? <BatchDetailPage /> : <RestrictedScreen />} path="/batches/:batchId" />
+        <Route element={isOps ? <ArrivalsPage /> : <RestrictedScreen />} path="/arrivals" />
+        <Route
+          element={isBooking ? <BookingsPage role={user.role} /> : <RestrictedScreen />}
+          path="/bookings"
+        />
         <Route
           element={
-            <PlaceholderScreen
-              description="Producer registry, contact details and complete batch history."
-              eyebrow="Producer book"
-              icon={Users}
-              next={['Owner list and search', 'Add and edit owner', 'Per-owner batch history']}
-              title="Owners"
-            />
+            isOps ? (
+              <PlaceholderScreen
+                description="Producer registry, contact details and complete batch history."
+                eyebrow="Producer book"
+                icon={Users}
+                next={['Owner list and search', 'Add and edit owner', 'Per-owner batch history']}
+                title="Owners"
+              />
+            ) : (
+              <RestrictedScreen />
+            )
           }
           path="/owners"
         />
         <Route
           element={
-            <PlaceholderScreen
-              description="Stock grouped by expiry window, with dispose and restore actions."
-              eyebrow="Stock control"
-              icon={CalendarClock}
-              next={['Expired and due-soon buckets', 'Dispose and restore lines', 'Weight and lot summaries']}
-              title="Expiry"
-            />
+            isOps ? (
+              <PlaceholderScreen
+                description="Stock grouped by expiry window, with dispose and restore actions."
+                eyebrow="Stock control"
+                icon={CalendarClock}
+                next={['Expired and due-soon buckets', 'Dispose and restore lines', 'Weight and lot summaries']}
+                title="Expiry"
+              />
+            ) : (
+              <RestrictedScreen />
+            )
           }
           path="/expiry"
         />
         <Route
           element={
-            <PlaceholderScreen
-              description="Head processed, average yields, waste and owner performance."
-              eyebrow="Reporting"
-              icon={BarChart3}
-              next={['Period and kind filters', 'Yield charts', 'CSV export']}
-              title="Analytics"
-            />
+            isOps ? (
+              <PlaceholderScreen
+                description="Head processed, average yields, waste and owner performance."
+                eyebrow="Reporting"
+                icon={BarChart3}
+                next={['Period and kind filters', 'Yield charts', 'CSV export']}
+                title="Analytics"
+              />
+            ) : (
+              <RestrictedScreen />
+            )
           }
           path="/analytics"
         />

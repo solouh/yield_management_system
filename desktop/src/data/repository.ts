@@ -5,6 +5,7 @@ import type {
   AuthStatus,
   BatchDetailData,
   BatchOverview,
+  BookingConfirmResult,
   CloudApplyResult,
   CloudSubmission,
   DashboardData,
@@ -14,6 +15,7 @@ import type {
   OptionRow,
   OwnerAnimalInput,
   OwnerLinkInfo,
+  RemoteBooking,
   SaveSupabaseInput,
   SessionUser,
   SupabaseStatus,
@@ -58,6 +60,12 @@ export interface DesktopRepository {
   createOwnerLink(batchId: number): Promise<OwnerLinkInfo>
   listCloudSubmissions(): Promise<CloudSubmission[]>
   applyCloudSubmission(id: string): Promise<CloudApplyResult>
+  listBookings(): Promise<RemoteBooking[]>
+  confirmBooking(id: string, callNote: string): Promise<BookingConfirmResult>
+  declineBooking(id: string, note: string): Promise<void>
+  cancelBooking(id: string, note: string): Promise<void>
+  moveBooking(id: string, bookingDate: string, slot: number): Promise<void>
+  dismissBookingRequest(id: string): Promise<void>
   isPreview: boolean
 }
 
@@ -405,6 +413,16 @@ const demoRepository: DesktopRepository = {
   async applyCloudSubmission(id) {
     return { batchId: 0, batchNumber: `cloud-${id}`, headCount: 0, totalWeightKg: 0 }
   },
+  async listBookings() {
+    return []
+  },
+  async confirmBooking(id) {
+    return { bookingId: id, batchId: 0, batchNumber: 'B-DEMO-0001' }
+  },
+  async declineBooking() {},
+  async cancelBooking() {},
+  async moveBooking() {},
+  async dismissBookingRequest() {},
 }
 
 const tauriRepository: DesktopRepository = {
@@ -505,6 +523,24 @@ const tauriRepository: DesktopRepository = {
   },
   async applyCloudSubmission(id: string) {
     return invoke<CloudApplyResult>('apply_cloud_submission', { id })
+  },
+  async listBookings() {
+    return invoke<RemoteBooking[]>('list_bookings')
+  },
+  async confirmBooking(id: string, callNote: string) {
+    return invoke<BookingConfirmResult>('confirm_booking', { id, callNote })
+  },
+  async declineBooking(id: string, note: string) {
+    return invoke<void>('decline_booking', { id, note })
+  },
+  async cancelBooking(id: string, note: string) {
+    return invoke<void>('cancel_booking', { id, note })
+  },
+  async moveBooking(id: string, bookingDate: string, slot: number) {
+    return invoke<void>('move_booking', { id, bookingDate, slot })
+  },
+  async dismissBookingRequest(id: string) {
+    return invoke<void>('dismiss_booking_request', { id })
   },
 }
 

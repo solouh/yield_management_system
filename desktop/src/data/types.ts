@@ -168,6 +168,48 @@ export interface CloudApplyResult {
   totalWeightKg: number
 }
 
+export interface BookingOwner {
+  farmName: string
+  contactName: string
+  phone: string
+  email: string
+  address: string
+  latitude: number | null
+  longitude: number | null
+}
+
+export interface RemoteBooking {
+  id: string
+  reference: string
+  ownerId: string
+  bookingDate: string
+  slot: number
+  startTime: string
+  animalKind: string
+  headCount: number
+  notes: string | null
+  status: 'requested' | 'confirmed' | 'declined' | 'cancelled' | 'completed'
+  callNote: string | null
+  confirmedAt: string | null
+  declineNote: string | null
+  cancelNote: string | null
+  cancelledAt: string | null
+  changeRequest: 'cancel' | 'move' | null
+  changeNote: string | null
+  preferredDate: string | null
+  preferredSlot: number | null
+  batchNumber: string | null
+  scheduledAt: string | null
+  createdAt: string
+  owner: BookingOwner
+}
+
+export interface BookingConfirmResult {
+  bookingId: string
+  batchId: number
+  batchNumber: string
+}
+
 export interface OptionRow {
   id: number
   name: string
@@ -181,7 +223,7 @@ export interface NewBatchInput {
   notes: string | null
 }
 
-export type UserRole = 'admin' | 'supervisor' | 'floor'
+export type UserRole = 'admin' | 'supervisor' | 'booking' | 'floor'
 
 export interface SessionUser {
   id: number

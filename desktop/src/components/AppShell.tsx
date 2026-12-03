@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  CalendarCheck,
   CalendarClock,
   Database,
   Inbox,
@@ -18,19 +19,27 @@ import type { SessionUser } from '../data/types'
 import type { ResolvedTheme, ThemePreference } from '../theme'
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true, adminOnly: false },
-  { to: '/batches', label: 'Batches', icon: Layers3, end: false, adminOnly: false },
-  { to: '/arrivals', label: 'Arrivals', icon: Inbox, end: false, adminOnly: false },
-  { to: '/owners', label: 'Owners', icon: Users, end: false, adminOnly: false },
-  { to: '/expiry', label: 'Expiry', icon: CalendarClock, end: false, adminOnly: false },
-  { to: '/analytics', label: 'Analytics', icon: BarChart3, end: false, adminOnly: false },
-  { to: '/users', label: 'Users', icon: UserCog, end: false, adminOnly: true },
-  { to: '/settings', label: 'Settings', icon: Settings, end: false, adminOnly: true },
+  {
+    to: '/',
+    label: 'Dashboard',
+    icon: LayoutDashboard,
+    end: true,
+    roles: ['admin', 'supervisor'] as const,
+  },
+  { to: '/batches', label: 'Batches', icon: Layers3, end: false, roles: ['admin', 'supervisor'] as const },
+  { to: '/bookings', label: 'Bookings', icon: CalendarCheck, end: false, roles: ['admin', 'booking'] as const },
+  { to: '/arrivals', label: 'Arrivals', icon: Inbox, end: false, roles: ['admin', 'supervisor'] as const },
+  { to: '/owners', label: 'Owners', icon: Users, end: false, roles: ['admin', 'supervisor'] as const },
+  { to: '/expiry', label: 'Expiry', icon: CalendarClock, end: false, roles: ['admin', 'supervisor'] as const },
+  { to: '/analytics', label: 'Analytics', icon: BarChart3, end: false, roles: ['admin', 'supervisor'] as const },
+  { to: '/users', label: 'Users', icon: UserCog, end: false, roles: ['admin'] as const },
+  { to: '/settings', label: 'Settings', icon: Settings, end: false, roles: ['admin'] as const },
 ]
 
 const ROLE_LABEL: Record<SessionUser['role'], string> = {
   admin: 'Admin',
   supervisor: 'Supervisor',
+  booking: 'Booking officer',
   floor: 'Floor staff',
 }
 
@@ -60,7 +69,7 @@ export function AppShell({
   children: ReactNode
 }) {
   const nextTheme = resolvedTheme === 'dark' ? 'light' : 'dark'
-  const navItems = NAV_ITEMS.filter((item) => !item.adminOnly || session.role === 'admin')
+  const navItems = NAV_ITEMS.filter((item) => (item.roles as readonly string[]).includes(session.role))
 
   return (
     <div className="app-shell">

@@ -64,29 +64,31 @@ To explore with demo owners, batches and yield records, use
 dotnet run --project src\YieldTrack.Desktop\YieldTrack.Desktop.csproj -- --seed-demo
 ```
 
-## Owner app preview
+## Owner app
 
-A phone-first PWA for batch owners lives in `web/`. It uses the same light/dark
-palette, Poppins typeface and nine-stage model as the desktop app, with local demo
-data for now.
+A phone-first PWA for batch owners lives in `web/`. Owners create an email/password
+account, complete a farm profile with a map pin, and book a pickup from the
+calendar. Each day has two 7-hour slots (06:00 and 13:00); booked days show dots and
+a full day closes.
 
-The interim owner sheet is at `/entry`:
+A booking is a request until the slaughterhouse calls and confirms it. Owners can
+request a cancellation or move, but only an Admin can cancel a confirmed booking.
+Confirmed bookings become scheduled batches in the local queue.
+
+The tag + weight link is still available at `/entry`:
 
 ```text
 /entry?batch=B-2026-0008&owner=Green%20Valley%20Farm&kind=Hog&head=6
 ```
 
-It saves a draft, accepts pasted `TAG, WEIGHT` rows, and can copy or download the
-list for the admin to import. Online submission will switch to the Supabase bridge
-when it is connected.
+It saves a draft, accepts pasted `TAG, WEIGHT` rows, and submits the list through
+Supabase.
 
-### Online bridge (planned)
+### Online bridge
 
-The production path is a Supabase bridge: the owner PWA writes the tag + weight
-list there, the admin syncs it into local SQLite, and stage changes flow back to
-the owner. Supabase is not authenticated in this environment yet, so the current
-build uses the local owner sheet and admin paste/import. The local SQLite database
-remains the source of truth.
+Supabase relays owner accounts, bookings and tag/weight lists. The admin desktop
+holds the secret key and the local SQLite database remains the source of truth.
+The schema lives in `supabase/migrations/`.
 
 ```bat
 cd web
@@ -151,7 +153,8 @@ best-effort basis.
 ## Local accounts
 
 - The first launch creates the Admin account; there is no default password.
-- **Admin** manages accounts, settings, backups and sync.
+- **Admin** manages accounts, settings, bookings, cancellations and sync.
+- **Booking officer** confirms owner bookings and schedules pickups, but cannot cancel or manage accounts.
 - **Supervisor** runs the daily batches and approvals, but cannot manage accounts.
 - **Floor staff** sign in on the arrival tablet with a 4–6 digit PIN.
 - Passwords and PINs are stored as Argon2id hashes, never plain text.

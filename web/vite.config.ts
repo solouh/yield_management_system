@@ -17,12 +17,12 @@ export default defineConfig({
       manifest: {
         name: 'YieldTrack Owner',
         short_name: 'YieldTrack',
-        description: 'Follow your batch from drop-off to return.',
+        description: 'Book slaughter batches and follow every batch.',
         theme_color: '#1fc7a9',
         background_color: '#f6f7f7',
         display: 'standalone',
         orientation: 'portrait-primary',
-        start_url: '/',
+        start_url: '/book',
         scope: '/',
         icons: [
           {

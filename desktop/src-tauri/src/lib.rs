@@ -225,6 +225,59 @@ fn apply_cloud_submission(
 }
 
 #[tauri::command]
+fn list_bookings(state: State<'_, AuthState>) -> Result<Vec<supabase::RemoteBooking>, String> {
+    state.require_bookings()?;
+    supabase::list_bookings()
+}
+
+#[tauri::command]
+fn confirm_booking(
+    state: State<'_, AuthState>,
+    id: String,
+    call_note: String,
+) -> Result<supabase::BookingConfirmResult, String> {
+    let user = state.require_bookings()?;
+    supabase::confirm_booking(&id, &call_note, &user.display_name)
+}
+
+#[tauri::command]
+fn decline_booking(
+    state: State<'_, AuthState>,
+    id: String,
+    note: String,
+) -> Result<(), String> {
+    state.require_bookings()?;
+    supabase::decline_booking(&id, &note)
+}
+
+#[tauri::command]
+fn cancel_booking(
+    state: State<'_, AuthState>,
+    id: String,
+    note: String,
+) -> Result<(), String> {
+    let user = state.require_admin()?;
+    supabase::cancel_booking(&id, &user.display_name, &note)
+}
+
+#[tauri::command]
+fn move_booking(
+    state: State<'_, AuthState>,
+    id: String,
+    booking_date: String,
+    slot: i64,
+) -> Result<(), String> {
+    state.require_bookings()?;
+    supabase::move_booking(&id, &booking_date, slot)
+}
+
+#[tauri::command]
+fn dismiss_booking_request(state: State<'_, AuthState>, id: String) -> Result<(), String> {
+    state.require_bookings()?;
+    supabase::dismiss_booking_request(&id)
+}
+
+#[tauri::command]
 fn sync_status(state: State<'_, AuthState>) -> Result<sync::SyncStatus, String> {
     state.require_admin()?;
     Ok(sync::status())
@@ -276,6 +329,12 @@ pub fn run() {
             create_owner_link,
             list_cloud_submissions,
             apply_cloud_submission,
+            list_bookings,
+            confirm_booking,
+            decline_booking,
+            cancel_booking,
+            move_booking,
+            dismiss_booking_request,
             sync_status,
             sync_new_code,
             sync_revoke_device

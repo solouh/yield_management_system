@@ -333,6 +333,376 @@ pub fn apply_submission(id: &str) -> Result<CloudApplyResult, String> {
     })
 }
 
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BookingOwner {
+    pub farm_name: String,
+    pub contact_name: String,
+    pub phone: String,
+    pub email: String,
+    pub address: String,
+    pub latitude: Option<f64>,
+    pub longitude: Option<f64>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteBooking {
+    pub id: String,
+    pub reference: String,
+    pub owner_id: String,
+    pub booking_date: String,
+    pub slot: i64,
+    pub start_time: String,
+    pub animal_kind: String,
+    pub head_count: i64,
+    pub notes: Option<String>,
+    pub status: String,
+    pub call_note: Option<String>,
+    pub confirmed_at: Option<String>,
+    pub decline_note: Option<String>,
+    pub cancel_note: Option<String>,
+    pub cancelled_at: Option<String>,
+    pub change_request: Option<String>,
+    pub change_note: Option<String>,
+    pub preferred_date: Option<String>,
+    pub preferred_slot: Option<i64>,
+    pub batch_number: Option<String>,
+    pub scheduled_at: Option<String>,
+    pub created_at: String,
+    pub owner: BookingOwner,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BookingConfirmResult {
+    pub booking_id: String,
+    pub batch_id: i64,
+    pub batch_number: String,
+}
+
+#[derive(Deserialize)]
+struct BookingRow {
+    id: String,
+    reference: String,
+    owner_id: String,
+    booking_date: String,
+    slot: i64,
+    start_time: String,
+    animal_kind: String,
+    head_count: i64,
+    notes: Option<String>,
+    status: String,
+    call_note: Option<String>,
+    confirmed_at: Option<String>,
+    decline_note: Option<String>,
+    cancel_note: Option<String>,
+    cancelled_at: Option<String>,
+    change_request: Option<String>,
+    change_note: Option<String>,
+    preferred_date: Option<String>,
+    preferred_slot: Option<i64>,
+    batch_number: Option<String>,
+    scheduled_at: Option<String>,
+    created_at: String,
+    owner_profiles: BookingOwnerRow,
+}
+
+#[derive(Deserialize)]
+struct BookingOwnerRow {
+    farm_name: String,
+    contact_name: String,
+    phone: String,
+    email: String,
+    address: String,
+    latitude: Option<f64>,
+    longitude: Option<f64>,
+}
+
+const BOOKING_SELECT: &str =
+    "*,owner_profiles(farm_name,contact_name,phone,email,address,latitude,longitude)";
+
+fn map_booking(row: BookingRow) -> RemoteBooking {
+    RemoteBooking {
+        id: row.id,
+        reference: row.reference,
+        owner_id: row.owner_id,
+        booking_date: row.booking_date,
+        slot: row.slot,
+        start_time: row.start_time,
+        animal_kind: row.animal_kind,
+        head_count: row.head_count,
+        notes: row.notes,
+        status: row.status,
+        call_note: row.call_note,
+        confirmed_at: row.confirmed_at,
+        decline_note: row.decline_note,
+        cancel_note: row.cancel_note,
+        cancelled_at: row.cancelled_at,
+        change_request: row.change_request,
+        change_note: row.change_note,
+        preferred_date: row.preferred_date,
+        preferred_slot: row.preferred_slot,
+        batch_number: row.batch_number,
+        scheduled_at: row.scheduled_at,
+        created_at: row.created_at,
+        owner: BookingOwner {
+            farm_name: row.owner_profiles.farm_name,
+            contact_name: row.owner_profiles.contact_name,
+            phone: row.owner_profiles.phone,
+            email: row.owner_profiles.email,
+            address: row.owner_profiles.address,
+            latitude: row.owner_profiles.latitude,
+            longitude: row.owner_profiles.longitude,
+        },
+    }
+}
+
+pub fn list_bookings() -> Result<Vec<RemoteBooking>, String> {
+    let config = load_config()?;
+    let client = client(&config)?;
+    let response = client
+        .get(format!(
+            "{}/rest/v1/bookings?select={BOOKING_SELECT}&order=booking_date.asc,slot.asc",
+            config.url
+        ))
+        .send()
+        .map_err(network_error)?;
+    let response = ensure_success(response)?;
+    let rows = response
+        .json::<Vec<BookingRow>>()
+        .map_err(|error| format!("Could not read the bookings: {error}"))?;
+    Ok(rows.into_iter().map(map_booking).collect())
+}
+
+fn fetch_booking(
+    client: &Client,
+    config: &SupabaseConfig,
+    id: &str,
+) -> Result<BookingRow, String> {
+    let response = client
+        .get(format!(
+            "{}/rest/v1/bookings?select={BOOKING_SELECT}&id=eq.{id}&limit=1",
+            config.url
+        ))
+        .send()
+        .map_err(network_error)?;
+    let response = ensure_success(response)?;
+    let mut rows = response
+        .json::<Vec<BookingRow>>()
+        .map_err(|error| format!("Could not read the booking: {error}"))?;
+    rows.pop()
+        .ok_or_else(|| "That booking no longer exists.".to_string())
+}
+
+fn patch_booking(
+    client: &Client,
+    config: &SupabaseConfig,
+    id: &str,
+    body: &serde_json::Value,
+) -> Result<(), String> {
+    let response = client
+        .patch(format!("{}/rest/v1/bookings?id=eq.{id}", config.url))
+        .header("Prefer", "return=minimal")
+        .json(body)
+        .send()
+        .map_err(network_error)?;
+    ensure_success(response)?;
+    Ok(())
+}
+
+fn local_schedule(booking_date: &str, start_time: &str) -> String {
+    let time = start_time.chars().take(5).collect::<String>();
+    format!("{booking_date} {time}:00")
+}
+
+fn remote_schedule(booking_date: &str, start_time: &str) -> String {
+    let time = start_time.chars().take(5).collect::<String>();
+    format!("{booking_date}T{time}:00")
+}
+
+pub fn confirm_booking(
+    id: &str,
+    call_note: &str,
+    actor: &str,
+) -> Result<BookingConfirmResult, String> {
+    let call_note = call_note.trim();
+    if call_note.is_empty() {
+        return Err("Add the call note before confirming the booking.".to_string());
+    }
+
+    let config = load_config()?;
+    let client = client(&config)?;
+    let row = fetch_booking(&client, &config, id)?;
+    if !matches!(row.status.as_str(), "requested" | "confirmed") {
+        return Err("This booking can no longer be confirmed.".to_string());
+    }
+
+    let local_time = local_schedule(&row.booking_date, &row.start_time);
+    let existing = db::find_batch_by_booking_ref(&row.reference)?;
+    let (batch_id, batch_number) = match existing {
+        Some((batch_id, batch_number, _)) => (batch_id, batch_number),
+        None => db::create_booking_batch(db::BookingBatchInput {
+            booking_ref: row.reference.clone(),
+            owner_supabase_id: Some(row.owner_id.clone()),
+            owner_email: Some(row.owner_profiles.email.clone()),
+            farm_name: row.owner_profiles.farm_name.clone(),
+            contact_name: row.owner_profiles.contact_name.clone(),
+            phone: row.owner_profiles.phone.clone(),
+            address: row.owner_profiles.address.clone(),
+            latitude: row.owner_profiles.latitude,
+            longitude: row.owner_profiles.longitude,
+            animal_kind: row.animal_kind.clone(),
+            head_count: row.head_count,
+            booking_date: row.booking_date.clone(),
+            scheduled_at: local_time,
+            notes: row.notes.clone(),
+        })?,
+    };
+
+    let patch = serde_json::json!({
+        "status": "confirmed",
+        "call_note": call_note,
+        "confirmed_by": actor,
+        "confirmed_at": timestamp(),
+        "batch_number": batch_number,
+        "scheduled_at": remote_schedule(&row.booking_date, &row.start_time),
+        "change_request": null,
+        "preferred_date": null,
+        "preferred_slot": null,
+    });
+
+    if let Err(error) = patch_booking(&client, &config, id, &patch) {
+        return Err(format!(
+            "{error} The local batch {batch_number} was created and will be reused when you confirm again."
+        ));
+    }
+
+    Ok(BookingConfirmResult {
+        booking_id: row.id,
+        batch_id,
+        batch_number,
+    })
+}
+
+pub fn decline_booking(id: &str, note: &str) -> Result<(), String> {
+    let config = load_config()?;
+    let client = client(&config)?;
+    let row = fetch_booking(&client, &config, id)?;
+    if row.status != "requested" {
+        return Err("Only a booking that is waiting for a call can be declined.".to_string());
+    }
+    if note.trim().is_empty() {
+        return Err("Add a short reason for the owner.".to_string());
+    }
+
+    patch_booking(
+        &client,
+        &config,
+        id,
+        &serde_json::json!({
+            "status": "declined",
+            "decline_note": note.trim(),
+            "change_request": null,
+            "preferred_date": null,
+            "preferred_slot": null,
+        }),
+    )
+}
+
+pub fn cancel_booking(id: &str, actor: &str, note: &str) -> Result<(), String> {
+    let config = load_config()?;
+    let client = client(&config)?;
+    let row = fetch_booking(&client, &config, id)?;
+    if !matches!(row.status.as_str(), "requested" | "confirmed") {
+        return Err("This booking is already closed.".to_string());
+    }
+    if let Some((_, batch_number, status)) = db::find_batch_by_booking_ref(&row.reference)? {
+        if status != 0 {
+            return Err(format!(
+                "Batch {batch_number} has already started. It cannot be cancelled from the booking screen."
+            ));
+        }
+    }
+
+    patch_booking(
+        &client,
+        &config,
+        id,
+        &serde_json::json!({
+            "status": "cancelled",
+            "cancelled_by": actor,
+            "cancelled_at": timestamp(),
+            "cancel_note": note.trim(),
+            "change_request": null,
+            "preferred_date": null,
+            "preferred_slot": null,
+        }),
+    )?;
+
+    db::cancel_booking_batch(&row.reference)?;
+    Ok(())
+}
+
+pub fn move_booking(id: &str, booking_date: &str, slot: i64) -> Result<(), String> {
+    if booking_date.len() != 10 {
+        return Err("Choose a valid date.".to_string());
+    }
+    if !(0..=1).contains(&slot) {
+        return Err("Choose a valid time.".to_string());
+    }
+
+    let config = load_config()?;
+    let client = client(&config)?;
+    let row = fetch_booking(&client, &config, id)?;
+    if !matches!(row.status.as_str(), "requested" | "confirmed") {
+        return Err("This booking can no longer be moved.".to_string());
+    }
+    if let Some((_, batch_number, status)) = db::find_batch_by_booking_ref(&row.reference)? {
+        if status != 0 {
+            return Err(format!(
+                "Batch {batch_number} has already started and cannot be moved."
+            ));
+        }
+    }
+
+    let start_time = if slot == 0 { "06:00" } else { "13:00" };
+    patch_booking(
+        &client,
+        &config,
+        id,
+        &serde_json::json!({
+            "booking_date": booking_date,
+            "slot": slot,
+            "start_time": format!("{start_time}:00"),
+            "scheduled_at": remote_schedule(booking_date, start_time),
+            "change_request": null,
+            "change_note": null,
+            "preferred_date": null,
+            "preferred_slot": null,
+        }),
+    )?;
+
+    db::reschedule_booking_batch(&row.reference, booking_date, &local_schedule(booking_date, start_time))?;
+    Ok(())
+}
+
+pub fn dismiss_booking_request(id: &str) -> Result<(), String> {
+    let config = load_config()?;
+    let client = client(&config)?;
+    patch_booking(
+        &client,
+        &config,
+        id,
+        &serde_json::json!({
+            "change_request": null,
+            "change_note": null,
+            "preferred_date": null,
+            "preferred_slot": null,
+        }),
+    )
+}
+
 pub fn push_stage(batch_id: i64) {
     if let Ok(config) = load_config() {
         if let Ok(client) = client(&config) {
@@ -400,6 +770,9 @@ fn ensure_success(response: Response) -> Result<Response, String> {
             "Supabase rejected the secret key. Copy the service_role or sb_secret key again."
                 .to_string(),
         );
+    }
+    if status.as_u16() == 409 || body.contains("23505") {
+        return Err("That day and time is already booked. Choose another slot.".to_string());
     }
     if body.contains("PGRST205") || body.contains("does not exist") {
         return Err(

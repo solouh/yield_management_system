@@ -7,6 +7,7 @@ import { relativeTime } from '../domain/time'
 const ROLE_LABEL: Record<UserRole, string> = {
   admin: 'Admin',
   supervisor: 'Supervisor',
+  booking: 'Booking officer',
   floor: 'Floor staff',
 }
 
@@ -123,6 +124,7 @@ function UserDialog({
             <select onChange={(event) => setRole(event.target.value as UserRole)} value={role}>
               <option value="admin">Admin</option>
               <option value="supervisor">Supervisor</option>
+              <option value="booking">Booking officer</option>
               <option value="floor">Floor staff</option>
             </select>
           </label>
@@ -360,8 +362,8 @@ export function UsersScreen({
           </table>
         </div>
         <p className="table-footnote">
-          Admins manage accounts and settings. Supervisors run the floor. Floor staff sign in on the
-          arrival tablet with a PIN.
+          Admins manage accounts and settings. Booking officers confirm owner bookings. Supervisors
+          run the floor. Floor staff sign in on the arrival tablet with a PIN.
         </p>
       </section>
 

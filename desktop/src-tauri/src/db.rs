@@ -273,6 +273,23 @@ fn ensure_inbox(connection: &Connection) -> Result<(), String> {
         "RecordedByName",
         "RecordedByName TEXT",
     )?;
+    ensure_column(connection, "Owners", "Email", "Email TEXT")?;
+    ensure_column(connection, "Owners", "ContactName", "ContactName TEXT")?;
+    ensure_column(connection, "Owners", "Latitude", "Latitude REAL")?;
+    ensure_column(connection, "Owners", "Longitude", "Longitude REAL")?;
+    ensure_column(connection, "Owners", "SupabaseId", "SupabaseId TEXT")?;
+    ensure_column(connection, "Batches", "ScheduledAt", "ScheduledAt TEXT")?;
+    ensure_column(connection, "Batches", "BookingRef", "BookingRef TEXT")?;
+    connection
+        .execute_batch(
+            "CREATE UNIQUE INDEX IF NOT EXISTS IX_Owners_SupabaseId
+                 ON Owners(SupabaseId) WHERE SupabaseId IS NOT NULL;
+             CREATE INDEX IF NOT EXISTS IX_Batches_BookingRef
+                 ON Batches(BookingRef);
+             CREATE INDEX IF NOT EXISTS IX_Batches_ScheduledAt
+                 ON Batches(ScheduledAt);",
+        )
+        .map_err(|error| format!("Could not index the booking fields: {error}"))?;
     ensure_auth_schema(connection)?;
 
     Ok(())
@@ -815,6 +832,28 @@ pub fn list_animal_kinds() -> Result<Vec<OptionRow>, String> {
         .map_err(|error| format!("Could not map animal kinds: {error}"))
 }
 
+fn next_batch_number(connection: &Connection, year: &str) -> Result<String, String> {
+    let prefix = format!("B-{year}-");
+    let mut statement = connection
+        .prepare("SELECT BatchNumber FROM Batches WHERE BatchNumber LIKE ?1")
+        .map_err(|error| format!("Could not read batch numbers: {error}"))?;
+    let numbers = statement
+        .query_map(params![format!("{prefix}%")], |row| row.get::<_, String>(0))
+        .map_err(|error| format!("Could not read batch numbers: {error}"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| format!("Could not map batch numbers: {error}"))?;
+    drop(statement);
+
+    let highest = numbers
+        .iter()
+        .filter_map(|number| number.strip_prefix(&prefix))
+        .filter_map(|suffix| suffix.parse::<u32>().ok())
+        .max()
+        .unwrap_or(0);
+
+    Ok(format!("{prefix}{:04}", highest + 1))
+}
+
 pub fn register_batch(input: NewBatchInput) -> Result<BatchOverview, String> {
     if input.head_count < 1 || input.head_count > 500 {
         return Err("Head count must be between 1 and 500.".to_string());
@@ -870,26 +909,7 @@ pub fn register_batch(input: NewBatchInput) -> Result<BatchOverview, String> {
         return Err("Choose an owner.".to_string());
     }
 
-    let prefix = format!("B-{year}-");
-    let mut statement = transaction
-        .prepare("SELECT BatchNumber FROM Batches WHERE BatchNumber LIKE ?1")
-        .map_err(|error| format!("Could not read batch numbers: {error}"))?;
-    let numbers = statement
-        .query_map(params![format!("{prefix}%")], |row| row.get::<_, String>(0))
-        .map_err(|error| format!("Could not read batch numbers: {error}"))?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| format!("Could not map batch numbers: {error}"))?;
-    drop(statement);
-
-    let highest = numbers
-        .iter()
-        .filter_map(|number| number.strip_prefix(&prefix))
-        .filter_map(|suffix| suffix.parse::<u32>().ok())
-        .max()
-        .unwrap_or(0);
-    let batch_number = format!("{prefix}{:04}", highest + 1);
-
-    let notes = input
+    let batch_number = next_batch_number(&transaction, year)?;    let notes = input
         .notes
         .as_deref()
         .map(str::trim)
@@ -939,6 +959,279 @@ pub fn register_batch(input: NewBatchInput) -> Result<BatchOverview, String> {
         .into_iter()
         .next()
         .ok_or_else(|| "The new batch could not be read back.".to_string())
+}
+
+pub struct BookingBatchInput {
+    pub booking_ref: String,
+    pub owner_supabase_id: Option<String>,
+    pub owner_email: Option<String>,
+    pub farm_name: String,
+    pub contact_name: String,
+    pub phone: String,
+    pub address: String,
+    pub latitude: Option<f64>,
+    pub longitude: Option<f64>,
+    pub animal_kind: String,
+    pub head_count: i64,
+    pub booking_date: String,
+    pub scheduled_at: String,
+    pub notes: Option<String>,
+}
+
+pub fn create_booking_batch(input: BookingBatchInput) -> Result<(i64, String), String> {
+    if input.head_count < 1 || input.head_count > 500 {
+        return Err("Head count must be between 1 and 500.".to_string());
+    }
+    if input.booking_date.len() != 10 {
+        return Err("The booking date is not valid.".to_string());
+    }
+    let year = input.booking_date[..4].to_string();
+    if year.parse::<i32>().is_err() {
+        return Err("The booking date is not valid.".to_string());
+    }
+
+    let mut connection = open()?;
+    let transaction = connection
+        .transaction()
+        .map_err(|error| format!("Could not start the booking transaction: {error}"))?;
+
+    if let Some((batch_id, batch_number)) = transaction
+        .query_row(
+            "SELECT Id, BatchNumber FROM Batches WHERE BookingRef = ?1 LIMIT 1",
+            params![input.booking_ref],
+            |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)),
+        )
+        .optional()
+        .map_err(|error| format!("Could not check the booking batch: {error}"))?
+    {
+        return Ok((batch_id, batch_number));
+    }
+
+    let mut owner_id: Option<i64> = None;
+    if let Some(supabase_id) = input
+        .owner_supabase_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        owner_id = transaction
+            .query_row(
+                "SELECT Id FROM Owners WHERE SupabaseId = ?1",
+                params![supabase_id],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(|error| format!("Could not match the owner account: {error}"))?;
+    }
+    if owner_id.is_none() {
+        if let Some(email) = input
+            .owner_email
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            owner_id = transaction
+                .query_row(
+                    "SELECT Id FROM Owners WHERE Email = ?1 COLLATE NOCASE",
+                    params![email],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(|error| format!("Could not match the owner email: {error}"))?;
+        }
+    }
+
+    let owner_id = match owner_id {
+        Some(id) => {
+            transaction
+                .execute(
+                    "UPDATE Owners
+                     SET Name = ?2,
+                         Phone = ?3,
+                         Address = ?4,
+                         Email = ?5,
+                         ContactName = ?6,
+                         Latitude = ?7,
+                         Longitude = ?8,
+                         SupabaseId = COALESCE(NULLIF(?9, ''), SupabaseId)
+                     WHERE Id = ?1",
+                    params![
+                        id,
+                        input.farm_name,
+                        input.phone,
+                        input.address,
+                        input.owner_email,
+                        input.contact_name,
+                        input.latitude,
+                        input.longitude,
+                        input.owner_supabase_id,
+                    ],
+                )
+                .map_err(|error| format!("Could not update the owner details: {error}"))?;
+            id
+        }
+        None => {
+            transaction
+                .execute(
+                    "INSERT INTO Owners
+                        (Name, Phone, Address, Notes, CreatedAt, Email, ContactName,
+                         Latitude, Longitude, SupabaseId)
+                     VALUES (?1, ?2, ?3, NULL, datetime('now', 'localtime'), ?4, ?5, ?6, ?7, ?8)",
+                    params![
+                        input.farm_name,
+                        input.phone,
+                        input.address,
+                        input.owner_email,
+                        input.contact_name,
+                        input.latitude,
+                        input.longitude,
+                        input.owner_supabase_id,
+                    ],
+                )
+                .map_err(|error| format!("Could not create the owner: {error}"))?;
+            transaction.last_insert_rowid()
+        }
+    };
+
+    let kind_id: i64 = transaction
+        .query_row(
+            "SELECT Id FROM AnimalKinds WHERE Name = ?1 COLLATE NOCASE",
+            params![input.animal_kind],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|error| format!("Could not read the animal kind: {error}"))?
+        .ok_or_else(|| format!("The animal kind {} is not set up on this PC.", input.animal_kind))?;
+
+    let batch_number = next_batch_number(&transaction, &year)?;
+    let notes = input
+        .notes
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string);
+
+    transaction
+        .execute(
+            "INSERT INTO Batches
+                (BatchNumber, OwnerId, AnimalKindId, ReceivedDate, HeadCount, Status, Notes,
+                 CreatedAt, CompletedAt, ScheduledAt, BookingRef)
+             VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6,
+                     datetime('now', 'localtime'), NULL, ?7, ?8)",
+            params![
+                batch_number,
+                owner_id,
+                kind_id,
+                format!("{} 00:00:00", input.booking_date),
+                input.head_count,
+                notes,
+                input.scheduled_at,
+                input.booking_ref,
+            ],
+        )
+        .map_err(|error| format!("Could not create the booked batch: {error}"))?;
+
+    let batch_id = transaction.last_insert_rowid();
+    let animal_prefix = input
+        .animal_kind
+        .chars()
+        .next()
+        .map(|character| character.to_uppercase().collect::<String>())
+        .unwrap_or_else(|| "A".to_string());
+
+    for sequence in 1..=input.head_count {
+        transaction
+            .execute(
+                "INSERT INTO Animals
+                    (BatchId, Sequence, TagNumber, LiveWeightKg, HotCarcassKg, SlaughterDate,
+                     InspectionStatus, InspectionNotes, Notes)
+                 VALUES (?1, ?2, ?3, 0, NULL, NULL, 0, NULL, NULL)",
+                params![batch_id, sequence, format!("{animal_prefix}-{sequence:03}")],
+            )
+            .map_err(|error| format!("Could not add animal {sequence}: {error}"))?;
+    }
+
+    transaction
+        .commit()
+        .map_err(|error| format!("Could not save the booked batch: {error}"))?;
+
+    Ok((batch_id, batch_number))
+}
+
+pub fn find_batch_by_booking_ref(
+    booking_ref: &str,
+) -> Result<Option<(i64, String, i64)>, String> {
+    let connection = open()?;
+    connection
+        .query_row(
+            "SELECT Id, BatchNumber, Status FROM Batches WHERE BookingRef = ?1 LIMIT 1",
+            params![booking_ref],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .optional()
+        .map_err(|error| format!("Could not read the booked batch: {error}"))
+}
+
+pub fn reschedule_booking_batch(
+    booking_ref: &str,
+    booking_date: &str,
+    scheduled_at: &str,
+) -> Result<(), String> {
+    let connection = open()?;
+    let status: Option<i64> = connection
+        .query_row(
+            "SELECT Status FROM Batches WHERE BookingRef = ?1",
+            params![booking_ref],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|error| format!("Could not read the booked batch: {error}"))?;
+
+    match status {
+        None => Ok(()),
+        Some(0) => {
+            connection
+                .execute(
+                    "UPDATE Batches
+                     SET ReceivedDate = ?2,
+                         ScheduledAt = ?3
+                     WHERE BookingRef = ?1",
+                    params![booking_ref, format!("{booking_date} 00:00:00"), scheduled_at],
+                )
+                .map_err(|error| format!("Could not move the booked batch: {error}"))?;
+            Ok(())
+        }
+        Some(_) => Err("That batch has already started. Move it on the booking side only.".to_string()),
+    }
+}
+
+pub fn cancel_booking_batch(booking_ref: &str) -> Result<(), String> {
+    let connection = open()?;
+    let status: Option<i64> = connection
+        .query_row(
+            "SELECT Status FROM Batches WHERE BookingRef = ?1",
+            params![booking_ref],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|error| format!("Could not read the booked batch: {error}"))?;
+
+    match status {
+        None => Ok(()),
+        Some(0) => {
+            connection
+                .execute(
+                    "UPDATE Batches
+                     SET Status = 3,
+                         CompletedAt = datetime('now', 'localtime')
+                     WHERE BookingRef = ?1 AND Status = 0",
+                    params![booking_ref],
+                )
+                .map_err(|error| format!("Could not cancel the booked batch: {error}"))?;
+            Ok(())
+        }
+        Some(_) => Err("That batch has already started and cannot be cancelled here.".to_string()),
+    }
 }
 
 pub fn save_owner_details(
@@ -1257,9 +1550,32 @@ pub fn start_batch(id: i64) -> Result<String, String> {
         return Err(format!("{batch_number} is not waiting in the queue."));
     }
 
+    let scheduled: Option<String> = transaction
+        .query_row(
+            "SELECT ScheduledAt FROM Batches WHERE Id = ?1",
+            params![id],
+            |row| row.get(0),
+        )
+        .map_err(|error| format!("Could not read the booking time: {error}"))?;
+    if let Some(scheduled) = scheduled {
+        let early: bool = transaction
+            .query_row(
+                "SELECT datetime(?1) > datetime('now', 'localtime')",
+                params![scheduled],
+                |row| row.get(0),
+            )
+            .map_err(|error| format!("Could not compare the booking time: {error}"))?;
+        if early {
+            return Err(format!(
+                "{batch_number} is scheduled for {scheduled}. You can start it at that time."
+            ));
+        }
+    }
+
     let active: Option<String> = transaction
         .query_row(
-            "SELECT BatchNumber FROM Batches WHERE Status = 1 ORDER BY CreatedAt, Id LIMIT 1",
+            "SELECT BatchNumber FROM Batches WHERE Status = 1
+             ORDER BY COALESCE(ScheduledAt, CreatedAt), Id LIMIT 1",
             [],
             |row| row.get(0),
         )
@@ -1273,8 +1589,11 @@ pub fn start_batch(id: i64) -> Result<String, String> {
 
     let head: Option<(i64, String)> = transaction
         .query_row(
-            "SELECT Id, BatchNumber FROM Batches WHERE Status = 0
-             ORDER BY CreatedAt, Id LIMIT 1",
+            "SELECT Id, BatchNumber FROM Batches
+             WHERE Status = 0
+               AND (ScheduledAt IS NULL OR datetime(ScheduledAt) <= datetime('now', 'localtime'))
+             ORDER BY COALESCE(ScheduledAt, CreatedAt), Id
+             LIMIT 1",
             [],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
@@ -1346,17 +1665,199 @@ pub fn start_batch(id: i64) -> Result<String, String> {
     Ok(format!("{batch_number} {verb} at {}.", stage_label(stage)))
 }
 
+fn stage_gaps(
+    connection: &Connection,
+    batch_id: i64,
+    stage: i64,
+) -> Result<Vec<String>, String> {
+    let mut gaps = Vec::new();
+
+    let (
+        owner_name,
+        owner_phone,
+        owner_address,
+        owner_email,
+        owner_contact,
+        owner_locked,
+        booking_ref,
+        scheduled_at,
+    ): (
+        String,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        i64,
+        Option<String>,
+        Option<String>,
+    ) = connection
+        .query_row(
+            "SELECT o.Name, o.Phone, o.Address, o.Email, o.ContactName,
+                    b.OwnerDetailsLocked, b.BookingRef, b.ScheduledAt
+             FROM Batches b
+             JOIN Owners o ON o.Id = b.OwnerId
+             WHERE b.Id = ?1",
+            params![batch_id],
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                    row.get(5)?,
+                    row.get(6)?,
+                    row.get(7)?,
+                ))
+            },
+        )
+        .map_err(|error| format!("Could not read the batch for the stage check: {error}"))?;
+
+    let blank = |value: &Option<String>| value.as_deref().map(str::trim).unwrap_or("").is_empty();
+    let booked = booking_ref.as_deref().map(str::trim).unwrap_or("").len() > 0;
+
+    if stage == 0 {
+        if owner_locked == 0 {
+            gaps.push("Lock the owner's tag and live-weight list.".to_string());
+        }
+        if owner_name.trim().is_empty() {
+            gaps.push("Add the owner or farm name.".to_string());
+        }
+        if blank(&owner_phone) {
+            gaps.push("Add the owner phone number.".to_string());
+        }
+        if blank(&owner_address) {
+            gaps.push("Add the pickup address.".to_string());
+        }
+        if booked {
+            if blank(&owner_email) {
+                gaps.push("Add the owner email address for this booked batch.".to_string());
+            }
+            if blank(&owner_contact) {
+                gaps.push("Add the owner contact person.".to_string());
+            }
+            if blank(&scheduled_at) {
+                gaps.push("Set the scheduled pickup time.".to_string());
+            }
+        }
+    }
+
+    if stage == 1 {
+        let checked: i64 = connection
+            .query_row(
+                "SELECT COUNT(*) FROM EmployeeSubmissions
+                 WHERE BatchId = ?1 AND Status = 1",
+                params![batch_id],
+                |row| row.get(0),
+            )
+            .map_err(|error| format!("Could not check the arrival submission: {error}"))?;
+        if checked == 0 {
+            gaps.push("Apply the arrival check from the employee tablet.".to_string());
+        }
+    }
+
+    let animal_count: i64 = connection
+        .query_row(
+            "SELECT COUNT(*) FROM Animals WHERE BatchId = ?1",
+            params![batch_id],
+            |row| row.get(0),
+        )
+        .map_err(|error| format!("Could not count the animals: {error}"))?;
+
+    if matches!(stage, 2 | 3) {
+        let missing: i64 = connection
+            .query_row(
+                "SELECT COUNT(*) FROM Animals
+                 WHERE BatchId = ?1 AND (LiveWeightKg IS NULL OR LiveWeightKg <= 0)",
+                params![batch_id],
+                |row| row.get(0),
+            )
+            .map_err(|error| format!("Could not check the live weights: {error}"))?;
+        if animal_count == 0 {
+            gaps.push("Add at least one animal to the batch.".to_string());
+        } else if missing > 0 {
+            gaps.push(format!("{missing} animals are missing a live weight."));
+        }
+    }
+
+    if stage == 3 {
+        let missing: i64 = connection
+            .query_row(
+                "SELECT COUNT(*) FROM Animals
+                 WHERE BatchId = ?1
+                   AND (SlaughterDate IS NULL OR TRIM(SlaughterDate) = ''
+                        OR HotCarcassKg IS NULL OR HotCarcassKg <= 0)",
+                params![batch_id],
+                |row| row.get(0),
+            )
+            .map_err(|error| format!("Could not check the slaughter data: {error}"))?;
+        if missing > 0 {
+            gaps.push(format!(
+                "{missing} animals are missing a slaughter date or hot carcass weight."
+            ));
+        }
+    }
+
+    if matches!(stage, 4 | 5) {
+        let missing: i64 = connection
+            .query_row(
+                "SELECT COUNT(*) FROM Animals
+                 WHERE BatchId = ?1 AND (HotCarcassKg IS NULL OR HotCarcassKg <= 0)",
+                params![batch_id],
+                |row| row.get(0),
+            )
+            .map_err(|error| format!("Could not check the carcass weights: {error}"))?;
+        if missing > 0 {
+            gaps.push(format!("{missing} animals are missing a hot carcass weight."));
+        }
+    }
+
+    let line_count: i64 = connection
+        .query_row(
+            "SELECT COUNT(*) FROM YieldLines WHERE BatchId = ?1",
+            params![batch_id],
+            |row| row.get(0),
+        )
+        .map_err(|error| format!("Could not count the yield lines: {error}"))?;
+
+    if stage == 6 && line_count == 0 {
+        gaps.push("Add at least one cut and packing line.".to_string());
+    }
+
+    if matches!(stage, 6 | 7) && line_count > 0 {
+        let missing: i64 = connection
+            .query_row(
+                "SELECT COUNT(*) FROM YieldLines
+                 WHERE BatchId = ?1
+                   AND (StorageType IS NULL
+                        OR ExpiryDate IS NULL OR TRIM(ExpiryDate) = ''
+                        OR Packages IS NULL OR Packages <= 0
+                        OR WeightKg IS NULL OR WeightKg <= 0)",
+                params![batch_id],
+                |row| row.get(0),
+            )
+            .map_err(|error| format!("Could not check the packing data: {error}"))?;
+        if missing > 0 && stage == 7 {
+            gaps.push(format!(
+                "{missing} packed lines are missing storage, expiry, packages or weight."
+            ));
+        }
+    }
+
+    Ok(gaps)
+}
+
 pub fn advance_batch(id: i64) -> Result<String, String> {
     let mut connection = open()?;
     let transaction = connection
         .transaction()
         .map_err(|error| format!("Could not start the stage transaction: {error}"))?;
 
-    let (status, batch_number, owner_details_locked): (i64, String, i64) = transaction
+    let (status, batch_number): (i64, String) = transaction
         .query_row(
-            "SELECT Status, BatchNumber, OwnerDetailsLocked FROM Batches WHERE Id = ?1",
+            "SELECT Status, BatchNumber FROM Batches WHERE Id = ?1",
             params![id],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()
         .map_err(|error| format!("Could not read the batch: {error}"))?
@@ -1378,9 +1879,18 @@ pub fn advance_batch(id: i64) -> Result<String, String> {
         .map_err(|error| format!("Could not read the open stage: {error}"))?
         .ok_or_else(|| "No stage is currently open for this batch.".to_string())?;
 
-    if stage == 0 && owner_details_locked == 0 {
+    let gaps = stage_gaps(&transaction, id, stage)?;
+    if !gaps.is_empty() {
+        let list = gaps
+            .iter()
+            .map(|gap| format!("• {gap}"))
+            .collect::<Vec<_>>()
+            .join("\n");
         return Err(format!(
-            "Add and lock the owner's tag and live weight list for {batch_number} before moving to Arrival."
+            "Cannot complete {} for {} yet:\n{}",
+            stage_label(stage),
+            batch_number,
+            list
         ));
     }
 
