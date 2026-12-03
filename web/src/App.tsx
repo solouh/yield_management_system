@@ -1,6 +1,7 @@
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import { Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { BookingApp } from './booking/BookingApp'
+import { LandingPage } from './landing/LandingPage'
 import { AppShell } from './components/AppShell'
 import { createDemoBatches, demoOperation, demoOwner } from './data/demo'
 import type { PublicBatch } from './domain/types'
@@ -68,6 +69,10 @@ export default function App() {
   const location = useLocation()
   const signedIn = useSyncExternalStore(onSessionChange, isSignedIn, () => false)
   const { preference, resolved, setTheme } = useTheme()
+
+  if (location.pathname === '/') {
+    return <LandingPage />
+  }
 
   if (location.pathname === '/book' || location.pathname.startsWith('/book/')) {
     return (

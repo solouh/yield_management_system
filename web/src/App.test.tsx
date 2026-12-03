@@ -10,30 +10,38 @@ beforeEach(() => {
 })
 
 describe('App', () => {
-  it('opens on the owner sign-in screen', () => {
+  it('opens on the public landing page', () => {
     render(
       <MemoryRouter>
         <App />
       </MemoryRouter>,
     )
 
-    expect(screen.getByRole('button', { name: /continue as demo owner/i })).toBeInTheDocument()
-    expect(screen.queryByText('B-2026-0007')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: /book the pickup\. follow the batch/i }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /create owner account/i })).toHaveAttribute(
+      'href',
+      '/book/signup',
+    )
+    expect(screen.queryByRole('button', { name: /continue as demo owner/i })).not.toBeInTheDocument()
   })
 
-  it('enters the workspace after the demo sign in', async () => {
-    const user = userEvent.setup()
-
+  it('links from the landing page into the booking app', () => {
     render(
       <MemoryRouter>
         <App />
       </MemoryRouter>,
     )
 
-    await user.click(screen.getByRole('button', { name: /continue as demo owner/i }))
-
-    expect(screen.getByRole('heading', { name: 'Your batches' })).toBeInTheDocument()
-    expect(screen.getByText('B-2026-0007')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /book a pickup/i })[0]).toHaveAttribute(
+      'href',
+      '/book',
+    )
+    expect(screen.getAllByRole('link', { name: /track my batch/i })[0]).toHaveAttribute(
+      'href',
+      '/book/login',
+    )
   })
 
   it('opens a batch detail from a direct link', () => {

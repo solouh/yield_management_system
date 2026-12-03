@@ -8,8 +8,11 @@ import { BookingProfileScreen } from './BookingProfileScreen'
 import { BookingShell } from './BookingShell'
 import { BookingSignupScreen } from './BookingSignupScreen'
 import { BookingsScreen } from './BookingsScreen'
+import { useForceLightTheme } from '../lib/useForceLightTheme'
 
 export function BookingApp() {
+  useForceLightTheme()
+
   return (
     <BookingAuthProvider>
       <BookingShell>

@@ -1,6 +1,6 @@
 import type { User } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
-import type { Booking, BookingInput, CalendarDay, OwnerProfile } from './types'
+import type { Booking, BookingInput, BookingStage, CalendarDay, OwnerProfile } from './types'
 
 interface ProfileRow {
   id: string
@@ -173,6 +173,31 @@ export async function loadCalendar(from: string, to: string): Promise<CalendarDa
     booked: row.booked,
     takenSlots: row.taken_slots ?? [],
   }))
+}
+
+export async function loadBookingStage(bookingId: string): Promise<BookingStage | null> {
+  const { data, error } = await supabase.rpc('get_booking_stage', {
+    p_booking_id: bookingId,
+  })
+
+  if (error) fail(error.message)
+  const result = data as {
+    ok: boolean
+    error?: string
+    batchNumber: string | null
+    currentStage: number | null
+    completedStages: number[] | null
+    updatedAt: string | null
+  }
+  if (!result.ok) fail(result.error ?? 'The batch stage could not be read.')
+  if (!result.batchNumber || result.currentStage === null) return null
+
+  return {
+    batchNumber: result.batchNumber,
+    currentStage: result.currentStage,
+    completedStages: result.completedStages ?? [],
+    updatedAt: result.updatedAt,
+  }
 }
 
 export async function createBooking(input: BookingInput): Promise<Booking> {

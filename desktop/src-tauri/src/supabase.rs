@@ -578,6 +578,8 @@ pub fn confirm_booking(
         ));
     }
 
+    let _ = push_stage_with(&client, &config, batch_id);
+
     Ok(BookingConfirmResult {
         booking_id: row.id,
         batch_id,

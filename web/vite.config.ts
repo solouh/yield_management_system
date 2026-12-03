@@ -22,7 +22,7 @@ export default defineConfig({
         background_color: '#f6f7f7',
         display: 'standalone',
         orientation: 'portrait-primary',
-        start_url: '/book',
+        start_url: '/',
         scope: '/',
         icons: [
           {

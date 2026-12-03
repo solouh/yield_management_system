@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { formatDate } from '../domain/time'
 import {
   createBooking,
@@ -24,13 +24,17 @@ import { BOOKING_SLOTS, DAILY_CAPACITY } from './types'
 
 export function BookingCalendarScreen() {
   const { user, loading } = useBookingAuth()
+  const [searchParams] = useSearchParams()
   const [month, setMonth] = useState(() => monthStart(new Date()))
   const [calendar, setCalendar] = useState<CalendarDay[]>([])
   const [profile, setProfile] = useState<OwnerProfile | null>(null)
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null)
-  const [animalKind, setAnimalKind] = useState('Hog')
-  const [headCount, setHeadCount] = useState('1')
+  const [animalKind, setAnimalKind] = useState(() => {
+    const kind = searchParams.get('kind')
+    return kind === 'Goat' ? 'Goat' : 'Hog'
+  })
+  const [headCount, setHeadCount] = useState(() => searchParams.get('head') ?? '1')
   const [notes, setNotes] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<Booking | null>(null)

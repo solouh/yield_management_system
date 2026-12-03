@@ -51,6 +51,13 @@ export interface CalendarDay {
   takenSlots: number[]
 }
 
+export interface BookingStage {
+  batchNumber: string
+  currentStage: number
+  completedStages: number[]
+  updatedAt: string | null
+}
+
 export interface BookingInput {
   animalKind: string
   headCount: number

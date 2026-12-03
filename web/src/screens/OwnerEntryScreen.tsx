@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ClipboardPaste, Copy, Download, Plus, Send, Trash2 } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
+import { useForceLightTheme } from '../lib/useForceLightTheme'
 import {
   loadOwnerLink,
   ownerTokenFromLocation,
@@ -46,6 +47,7 @@ function rowsFromAnimals(animals: OwnerAnimal[]): Row[] {
 }
 
 export function OwnerEntryScreen() {
+  useForceLightTheme()
   const [params] = useSearchParams()
   const [token] = useState(() => ownerTokenFromLocation(window.location))
 

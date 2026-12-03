@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, CalendarClock, PhoneCall } from 'lucide-react'
+import { ArrowLeft, CalendarClock, Check, PhoneCall } from 'lucide-react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { formatDate } from '../domain/time'
-import { loadBookings, requestBookingChange } from './api'
+import { BATCH_STAGES, stageLabel } from '../domain/stages'
+import { loadBookingStage, loadBookings, requestBookingChange } from './api'
 import { useBookingAuth } from './BookingContext'
 import { BookingStatusBadge } from './BookingStatusBadge'
 import { formatDayLong, todayIso } from './date'
-import type { Booking } from './types'
+import type { Booking, BookingStage } from './types'
 import { BOOKING_SLOTS, slotLabel } from './types'
 
 export function BookingDetailScreen() {
@@ -21,6 +22,7 @@ export function BookingDetailScreen() {
   const [preferredDate, setPreferredDate] = useState('')
   const [preferredSlot, setPreferredSlot] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [stage, setStage] = useState<BookingStage | null>(null)
 
   useEffect(() => {
     if (!user) return
@@ -43,6 +45,21 @@ export function BookingDetailScreen() {
       active = false
     }
   }, [user, bookingId])
+
+  useEffect(() => {
+    if (!booking?.id) return
+    let active = true
+    loadBookingStage(booking.id)
+      .then((next) => {
+        if (active) setStage(next)
+      })
+      .catch(() => {
+        if (active) setStage(null)
+      })
+    return () => {
+      active = false
+    }
+  }, [booking?.id])
 
   if (loading) return <div className="booking-loading">Loading the booking…</div>
   if (!user) return <Navigate replace to="/book/login" />
@@ -169,6 +186,62 @@ export function BookingDetailScreen() {
             {booking.changeNote ? ` Your note: ${booking.changeNote}` : ''}
           </p>
         ) : null}
+      </section>
+
+      <section className="panel booking-stage-panel">
+        <div className="panel__heading">
+          <h2>Batch progress</h2>
+          <span className="muted">
+            {stage ? stage.batchNumber : booking.batchNumber ?? 'Not created yet'}
+          </span>
+        </div>
+
+        {stage ? (
+          <>
+            <ol className="booking-stage-list">
+              {BATCH_STAGES.map((item) => {
+                const done = stage.completedStages.includes(item.id)
+                const current = stage.currentStage === item.id
+                return (
+                  <li
+                    className={[
+                      'booking-stage',
+                      done ? 'booking-stage--done' : '',
+                      current ? 'booking-stage--current' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    key={item.id}
+                  >
+                    <span className="booking-stage__dot">
+                      {done ? <Check size={11} aria-hidden="true" /> : item.id + 1}
+                    </span>
+                    {item.label}
+                  </li>
+                )
+              })}
+            </ol>
+            <p className="muted">
+              Current stage: <strong>{stageLabel(stage.currentStage)}</strong>
+              {stage.updatedAt ? ` · updated ${formatDate(stage.updatedAt)}` : ''}
+            </p>
+          </>
+        ) : (
+          <p className="muted">
+            {booking.batchNumber
+              ? 'Waiting for the first stage update from the slaughterhouse.'
+              : 'The slaughterhouse creates the batch after the confirmation call.'}
+          </p>
+        )}
+
+        <div className="booking-actions">
+          <Link
+            className="button button--ghost"
+            to={`/book/calendar?kind=${encodeURIComponent(booking.animalKind)}&head=${booking.headCount}`}
+          >
+            Book this again
+          </Link>
+        </div>
       </section>
 
       {canRequest ? (
