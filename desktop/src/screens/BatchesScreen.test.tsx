@@ -65,4 +65,14 @@ describe('BatchesScreen', () => {
       '/batches/8',
     )
   })
+
+  it('hides batch registration for view-only staff', () => {
+    render(
+      <MemoryRouter>
+        <BatchesScreen batches={createDemoBatches(now)} now={now} />
+      </MemoryRouter>,
+    )
+
+    expect(screen.queryByRole('button', { name: /register batch/i })).not.toBeInTheDocument()
+  })
 })

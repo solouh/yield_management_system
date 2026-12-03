@@ -3,11 +3,12 @@ import { useParams } from 'react-router-dom'
 import { BatchDetailScreen } from '../screens/BatchDetailScreen'
 import { ErrorState, LoadingState } from '../components/States'
 import { repository } from '../data/repository'
-import type { OwnerAnimalInput, OwnerLinkInfo } from '../data/types'
+import type { OwnerAnimalInput, OwnerLinkInfo, UserRole } from '../data/types'
+import { BatchStatus } from '../domain/types'
 import { useAsync } from '../hooks/useAsync'
 import { useNow } from '../useNow'
 
-export function BatchDetailPage() {
+export function BatchDetailPage({ role }: { role: UserRole }) {
   const now = useNow()
   const { batchId } = useParams()
   const id = Number(batchId)
@@ -98,6 +99,14 @@ export function BatchDetailPage() {
     return <ErrorState message={state.error ?? 'Batch not found.'} onRetry={state.reload} />
   }
 
+  const overview = state.data.overview
+  const canStart = role === 'booking' && overview.status === BatchStatus.Queued
+  const canAdvance =
+    role === 'booking' &&
+    overview.status === BatchStatus.InProgress &&
+    overview.currentStage !== null &&
+    overview.currentStage <= 1
+
   return (
     <BatchDetailScreen
       actionError={actionError}
@@ -105,11 +114,11 @@ export function BatchDetailPage() {
       busy={busy}
       detail={state.data}
       now={now}
-      onAdvance={(batchId) => run(() => repository.advanceBatch(batchId))}
+      onAdvance={canAdvance ? (batchId) => run(() => repository.advanceBatch(batchId)) : undefined}
       onCreateOwnerLink={createOwnerLink}
       onReopenOwnerDetails={reopenOwnerDetails}
       onSaveOwnerDetails={saveOwnerDetails}
-      onStart={(batchId) => run(() => repository.startBatch(batchId))}
+      onStart={canStart ? (batchId) => run(() => repository.startBatch(batchId)) : undefined}
       ownerLink={ownerLink}
     />
   )

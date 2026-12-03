@@ -87,13 +87,13 @@ fn load_analytics(state: State<'_, AuthState>) -> Result<AnalyticsData, String> 
 
 #[tauri::command]
 fn list_batches(state: State<'_, AuthState>) -> Result<Vec<BatchOverview>, String> {
-    state.require_operations()?;
+    state.require_batch_access()?;
     db::list_batches()
 }
 
 #[tauri::command]
 fn get_batch(state: State<'_, AuthState>, id: i64) -> Result<BatchDetailData, String> {
-    state.require_operations()?;
+    state.require_batch_access()?;
     db::get_batch(id)
 }
 
@@ -124,7 +124,7 @@ fn save_owner_details(
     batch_id: i64,
     animals: Vec<OwnerAnimalInput>,
 ) -> Result<BatchDetailData, String> {
-    state.require_operations()?;
+    state.require_batch_access()?;
     db::save_owner_details(batch_id, animals)
 }
 
@@ -133,29 +133,29 @@ fn reopen_owner_details(
     state: State<'_, AuthState>,
     batch_id: i64,
 ) -> Result<BatchDetailData, String> {
-    state.require_operations()?;
+    state.require_batch_access()?;
     db::reopen_owner_details(batch_id)
 }
 
 #[tauri::command]
 fn start_batch(state: State<'_, AuthState>, id: i64) -> Result<String, String> {
-    state.require_operations()?;
-    let message = db::start_batch(id)?;
+    let user = state.require_bookings()?;
+    let message = db::start_batch(id, &user.role, Some(user.id), &user.display_name)?;
     supabase::push_stage(id);
     Ok(message)
 }
 
 #[tauri::command]
 fn advance_batch(state: State<'_, AuthState>, id: i64) -> Result<String, String> {
-    state.require_operations()?;
-    let message = db::advance_batch(id)?;
+    let user = state.require_bookings()?;
+    let message = db::advance_batch(id, &user.role, Some(user.id), &user.display_name)?;
     supabase::push_stage(id);
     Ok(message)
 }
 
 #[tauri::command]
 fn list_submissions(state: State<'_, AuthState>) -> Result<Vec<EmployeeSubmissionRow>, String> {
-    state.require_operations()?;
+    state.require_batch_access()?;
     db::list_submissions()
 }
 
@@ -173,7 +173,7 @@ fn approve_submission(
     state: State<'_, AuthState>,
     id: String,
 ) -> Result<EmployeeSubmissionRow, String> {
-    state.require_operations()?;
+    state.require_batch_access()?;
     db::apply_submission(id)
 }
 
@@ -183,7 +183,7 @@ fn reject_submission(
     id: String,
     note: Option<String>,
 ) -> Result<EmployeeSubmissionRow, String> {
-    state.require_operations()?;
+    state.require_batch_access()?;
     db::reject_submission(id, note)
 }
 
@@ -209,7 +209,7 @@ fn create_owner_link(
     state: State<'_, AuthState>,
     batch_id: i64,
 ) -> Result<supabase::OwnerLinkInfo, String> {
-    state.require_operations()?;
+    state.require_batch_access()?;
     supabase::create_owner_link(batch_id)
 }
 

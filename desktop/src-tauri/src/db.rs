@@ -1727,7 +1727,137 @@ fn stage_label(stage: i64) -> &'static str {
         .unwrap_or("Unknown stage")
 }
 
-pub fn start_batch(id: i64) -> Result<String, String> {
+pub fn stage_role_allows(role: &str, stage: i64) -> bool {
+    match role {
+        "booking" => (0..=1).contains(&stage),
+        "floor" => (2..=8).contains(&stage),
+        _ => false,
+    }
+}
+
+fn record_stage_audit(
+    connection: &Connection,
+    actor_id: Option<i64>,
+    actor_name: &str,
+    action: &str,
+    batch_id: i64,
+    stage: i64,
+    role: &str,
+) -> Result<(), String> {
+    connection
+        .execute(
+            "INSERT INTO AuditLog
+                (UserId, Username, Action, EntityType, EntityId, DetailsJson, CreatedAt)
+             VALUES (?1, ?2, ?3, 'batch', ?4, ?5, datetime('now', 'localtime'))",
+            params![
+                actor_id,
+                actor_name,
+                action,
+                batch_id.to_string(),
+                serde_json::json!({ "stage": stage, "stageLabel": stage_label(stage), "role": role })
+                    .to_string()
+            ],
+        )
+        .map_err(|error| format!("Could not record the stage action: {error}"))?;
+    Ok(())
+}
+
+pub fn active_floor_user(id: i64) -> Result<String, String> {
+    let connection = open()?;
+    connection
+        .query_row(
+            "SELECT DisplayName FROM Users
+             WHERE Id = ?1 AND Role = 'floor' AND IsActive = 1",
+            params![id],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|error| format!("Could not read the floor account: {error}"))?
+        .ok_or_else(|| "Sign in with an active Floor staff account.".to_string())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FloorStageView {
+    pub batch_id: i64,
+    pub batch_number: String,
+    pub owner_name: String,
+    pub kind_name: String,
+    pub head_count: i64,
+    pub current_stage: i64,
+    pub completed_stages: Vec<i64>,
+    pub stage_started_at: String,
+    pub blockers: Vec<String>,
+}
+
+pub fn current_floor_stage() -> Result<Option<FloorStageView>, String> {
+    let connection = open()?;
+    let current = connection
+        .query_row(
+            "SELECT b.Id, b.BatchNumber, o.Name, k.Name, b.HeadCount, s.Stage, s.StartedAt
+             FROM Batches b
+             JOIN Owners o ON o.Id = b.OwnerId
+             JOIN AnimalKinds k ON k.Id = b.AnimalKindId
+             JOIN BatchStageRecords s ON s.BatchId = b.Id AND s.CompletedAt IS NULL
+             WHERE b.Status = 1 AND s.Stage >= 2
+             ORDER BY b.CreatedAt, b.Id
+             LIMIT 1",
+            [],
+            |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, i64>(4)?,
+                    row.get::<_, i64>(5)?,
+                    row.get::<_, String>(6)?,
+                ))
+            },
+        )
+        .optional()
+        .map_err(|error| format!("Could not read the floor stage: {error}"))?;
+
+    let Some((batch_id, batch_number, owner_name, kind_name, head_count, current_stage, started)) =
+        current
+    else {
+        return Ok(None);
+    };
+
+    let mut statement = connection
+        .prepare("SELECT Stage FROM BatchStageRecords WHERE BatchId = ?1 AND CompletedAt IS NOT NULL ORDER BY Stage")
+        .map_err(|error| format!("Could not read the completed stages: {error}"))?;
+    let completed_stages = statement
+        .query_map(params![batch_id], |row| row.get::<_, i64>(0))
+        .map_err(|error| format!("Could not read the completed stages: {error}"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| format!("Could not read the completed stages: {error}"))?;
+
+    let blockers = stage_gaps(&connection, batch_id, current_stage)?;
+
+    Ok(Some(FloorStageView {
+        batch_id,
+        batch_number,
+        owner_name,
+        kind_name,
+        head_count,
+        current_stage,
+        completed_stages,
+        stage_started_at: started,
+        blockers,
+    }))
+}
+
+pub fn start_batch(
+    id: i64,
+    role: &str,
+    actor_id: Option<i64>,
+    actor_name: &str,
+) -> Result<String, String> {
+    if role != "booking" {
+        return Err("Only a Booking officer can start Pickup.".to_string());
+    }
+
     let mut connection = open()?;
     let transaction = connection
         .transaction()
@@ -1860,6 +1990,15 @@ pub fn start_batch(id: i64) -> Result<String, String> {
     transaction
         .commit()
         .map_err(|error| format!("Could not save the batch: {error}"))?;
+    record_stage_audit(
+        &connection,
+        actor_id,
+        actor_name,
+        "batch.started",
+        id,
+        stage,
+        role,
+    )?;
 
     let verb = if resumed { "resumed" } else { "started" };
     Ok(format!("{batch_number} {verb} at {}.", stage_label(stage)))
@@ -2047,7 +2186,12 @@ fn stage_gaps(
     Ok(gaps)
 }
 
-pub fn advance_batch(id: i64) -> Result<String, String> {
+pub fn advance_batch(
+    id: i64,
+    role: &str,
+    actor_id: Option<i64>,
+    actor_name: &str,
+) -> Result<String, String> {
     let mut connection = open()?;
     let transaction = connection
         .transaction()
@@ -2078,6 +2222,14 @@ pub fn advance_batch(id: i64) -> Result<String, String> {
         .optional()
         .map_err(|error| format!("Could not read the open stage: {error}"))?
         .ok_or_else(|| "No stage is currently open for this batch.".to_string())?;
+
+    if !stage_role_allows(role, stage) {
+        let allowed = if stage <= 1 { "a Booking officer" } else { "Floor staff" };
+        return Err(format!(
+            "Only {allowed} can complete the {} stage.",
+            stage_label(stage)
+        ));
+    }
 
     let gaps = stage_gaps(&transaction, id, stage)?;
     if !gaps.is_empty() {
@@ -2115,6 +2267,15 @@ pub fn advance_batch(id: i64) -> Result<String, String> {
         transaction
             .commit()
             .map_err(|error| format!("Could not save the stage: {error}"))?;
+        record_stage_audit(
+            &connection,
+            actor_id,
+            actor_name,
+            "batch.stage_completed",
+            id,
+            stage,
+            role,
+        )?;
         return Ok(format!(
             "{batch_number} is returned and closed. The line is free."
         ));
@@ -2132,6 +2293,15 @@ pub fn advance_batch(id: i64) -> Result<String, String> {
     transaction
         .commit()
         .map_err(|error| format!("Could not save the stage: {error}"))?;
+    record_stage_audit(
+        &connection,
+        actor_id,
+        actor_name,
+        "batch.stage_completed",
+        id,
+        stage,
+        role,
+    )?;
 
     Ok(format!(
         "{} complete. {batch_number} started {}.",
@@ -2510,5 +2680,17 @@ mod tests {
         assert_eq!(resolve_current_stage(&[], None), 0);
         assert_eq!(resolve_current_stage(&[0, 1], Some(2)), 2);
         assert_eq!(resolve_current_stage(&[0, 1, 2, 3], None), 3);
+    }
+
+    #[test]
+    fn splits_stage_completion_between_booking_and_floor() {
+        assert!(stage_role_allows("booking", 0));
+        assert!(stage_role_allows("booking", 1));
+        assert!(!stage_role_allows("booking", 2));
+        assert!(stage_role_allows("floor", 2));
+        assert!(stage_role_allows("floor", 8));
+        assert!(!stage_role_allows("floor", 1));
+        assert!(!stage_role_allows("admin", 0));
+        assert!(!stage_role_allows("supervisor", 6));
     }
 }

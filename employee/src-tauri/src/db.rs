@@ -170,8 +170,11 @@ pub fn clear_pairing(path: &Path) -> Result<(), String> {
         )
         .map_err(|error| format!("Could not clear the pairing: {error}"))?;
     connection
-        .execute("DELETE FROM Cache WHERE Key = 'current-arrival'", [])
-        .map_err(|error| format!("Could not clear the arrival cache: {error}"))?;
+        .execute(
+            "DELETE FROM Cache WHERE Key IN ('current-arrival', 'current-stage')",
+            [],
+        )
+        .map_err(|error| format!("Could not clear the tablet cache: {error}"))?;
     connection
         .execute("DELETE FROM Accounts", [])
         .map_err(|error| format!("Could not clear the tablet accounts: {error}"))?;

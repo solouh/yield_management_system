@@ -27,9 +27,9 @@ const NAV_ITEMS = [
     end: true,
     roles: ['admin', 'supervisor'] as const,
   },
-  { to: '/batches', label: 'Batches', icon: Layers3, end: false, roles: ['admin', 'supervisor'] as const },
+  { to: '/batches', label: 'Batches', icon: Layers3, end: false, roles: ['admin', 'supervisor', 'booking'] as const },
   { to: '/bookings', label: 'Bookings', icon: CalendarCheck, end: false, roles: ['admin', 'booking'] as const },
-  { to: '/arrivals', label: 'Arrivals', icon: Inbox, end: false, roles: ['admin', 'supervisor'] as const },
+  { to: '/arrivals', label: 'Arrivals', icon: Inbox, end: false, roles: ['admin', 'supervisor', 'booking'] as const },
   { to: '/owners', label: 'Owners', icon: Users, end: false, roles: ['admin', 'supervisor'] as const },
   { to: '/analytics', label: 'Analytics', icon: BarChart3, end: false, roles: ['admin', 'supervisor'] as const },
 ]

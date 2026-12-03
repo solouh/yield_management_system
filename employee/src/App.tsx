@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ArrivalScreen } from './ArrivalScreen'
 import { PairingScreen } from './PairingScreen'
+import { StageScreen } from './StageScreen'
 import { TabletLoginScreen } from './TabletLoginScreen'
 import {
+  advanceFloorStage,
   loadEmployeeState,
+  loadFloorStage,
   loginTablet,
   logoutTablet,
   pairTablet,
@@ -13,26 +16,46 @@ import {
   submissionStatus,
   unpairTablet,
 } from './api'
-import type { EmployeeState, SaveArrivalInput, SubmissionReceipt } from './types'
+import type {
+  EmployeeState,
+  FloorStage,
+  SaveArrivalInput,
+  SubmissionReceipt,
+} from './types'
 import { useTheme } from './useTheme'
 
 export default function App() {
   useTheme()
   const [state, setState] = useState<EmployeeState | null>(null)
+  const [stage, setStage] = useState<FloorStage | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [stageMessage, setStageMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [submissionId, setSubmissionId] = useState<string | null>(null)
   const [receipt, setReceipt] = useState<SubmissionReceipt | null>(null)
+
+  const refreshStage = useCallback(async () => {
+    try {
+      setStage(await loadFloorStage())
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason))
+    }
+  }, [])
 
   const refresh = useCallback(async () => {
     try {
       const next = await loadEmployeeState()
       setState(next)
       setError(null)
+      if (next.user) {
+        await refreshStage()
+      } else {
+        setStage(null)
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason))
     }
-  }, [])
+  }, [refreshStage])
 
   useEffect(() => {
     let active = true
@@ -41,6 +64,13 @@ export default function App() {
         if (active) {
           setState(next)
           setError(null)
+          if (next.user) {
+            loadFloorStage()
+              .then((floorStage) => {
+                if (active) setStage(floorStage)
+              })
+              .catch(() => undefined)
+          }
         }
       })
       .catch((reason: unknown) => {
@@ -102,6 +132,14 @@ export default function App() {
       const next = await loginTablet(userId, pin)
       setState(next)
       setError(null)
+      setStageMessage(null)
+      if (next.user) {
+        try {
+          setStage(await loadFloorStage())
+        } catch {
+          setStage(null)
+        }
+      }
     } finally {
       setBusy(false)
     }
@@ -114,6 +152,8 @@ export default function App() {
       setState(next)
       setSubmissionId(null)
       setReceipt(null)
+      setStage(null)
+      setStageMessage(null)
     } finally {
       setBusy(false)
     }
@@ -158,9 +198,31 @@ export default function App() {
       setState(next)
       setSubmissionId(null)
       setReceipt(null)
+      setStage(null)
+      setStageMessage(null)
     } finally {
       setBusy(false)
     }
+  }
+
+  async function advanceStage(batchId: number) {
+    setBusy(true)
+    setError(null)
+    setStageMessage(null)
+    try {
+      const result = await advanceFloorStage(batchId)
+      setStage(result.current)
+      setStageMessage(result.message)
+      await refresh()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function checkFloor() {
+    await Promise.all([refresh(), refreshStage()])
   }
 
   if (!state) {
@@ -197,6 +259,23 @@ export default function App() {
         onRefresh={refreshAccountList}
         onUnpair={unpair}
         stale={state.accountsStale}
+      />
+    )
+  }
+
+  if (stage || !state.current) {
+    return (
+      <StageScreen
+        busy={busy}
+        error={error}
+        message={stageMessage}
+        onAdvance={advanceStage}
+        onLogout={logout}
+        onRefresh={checkFloor}
+        onUnpair={unpair}
+        stage={stage}
+        state={state}
+        user={state.user}
       />
     )
   }

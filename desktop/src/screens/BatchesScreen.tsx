@@ -72,20 +72,22 @@ export function BatchesScreen({
         eyebrow="Batch book"
         title="Batches"
         actions={
-          <button
-            className="button button--primary"
-            disabled={owners.length === 0 || kinds.length === 0 || !onRegister}
-            onClick={() => setRegistering(true)}
-            title={
-              owners.length === 0
-                ? 'Add an owner before registering a batch'
-                : 'Register a new batch'
-            }
-            type="button"
-          >
-            <Plus size={16} aria-hidden="true" />
-            Register batch
-          </button>
+          onRegister ? (
+            <button
+              className="button button--primary"
+              disabled={owners.length === 0 || kinds.length === 0}
+              onClick={() => setRegistering(true)}
+              title={
+                owners.length === 0
+                  ? 'Add an owner before registering a batch'
+                  : 'Register a new batch'
+              }
+              type="button"
+            >
+              <Plus size={16} aria-hidden="true" />
+              Register batch
+            </button>
+          ) : null
         }
       />
 

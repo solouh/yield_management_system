@@ -5,7 +5,10 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use argon2::{Argon2, PasswordHash, PasswordVerifier};
-use client::{ArrivalPayload, CurrentArrival, SubmissionAnimal, SubmissionReceipt};
+use client::{
+    ArrivalPayload, CurrentArrival, FloorStage, StageAdvanceResult, SubmissionAnimal,
+    SubmissionReceipt,
+};
 use serde::{Deserialize, Serialize};
 use tauri::{Manager, State};
 use uuid::Uuid;
@@ -405,6 +408,67 @@ async fn submission_status(
 }
 
 #[tauri::command]
+async fn floor_stage(state: State<'_, EmployeeState>) -> Result<Option<FloorStage>, String> {
+    let Some(pairing) = db::pairing(&state.db_path)? else {
+        return Ok(None);
+    };
+    match client::current_stage(&pairing.server_url, &pairing.token, &pairing.fingerprint).await {
+        Ok(next) => {
+            if let Some(stage) = &next {
+                let json = serde_json::to_string(stage)
+                    .map_err(|error| format!("Could not cache the floor stage: {error}"))?;
+                db::save_cache(&state.db_path, "current-stage", &json)?;
+            } else {
+                db::clear_cache(&state.db_path, "current-stage")?;
+            }
+            Ok(next)
+        }
+        Err(error) => {
+            let cached = db::cached(&state.db_path, "current-stage")?
+                .and_then(|value| serde_json::from_str::<FloorStage>(&value).ok());
+            match cached {
+                Some(stage) => Ok(Some(stage)),
+                None => Err(error),
+            }
+        }
+    }
+}
+
+#[tauri::command]
+async fn advance_floor_stage(
+    state: State<'_, EmployeeState>,
+    batch_id: i64,
+) -> Result<StageAdvanceResult, String> {
+    let pairing =
+        db::pairing(&state.db_path)?.ok_or_else(|| "Pair this tablet first.".to_string())?;
+    let user = state
+        .session
+        .lock()
+        .map_err(|_| "The tablet sign-in state is unavailable.".to_string())?
+        .clone()
+        .ok_or_else(|| "Sign in with your staff PIN before completing a stage.".to_string())?;
+
+    let result = client::advance_stage(
+        &pairing.server_url,
+        &pairing.token,
+        &pairing.fingerprint,
+        batch_id,
+        user.id,
+    )
+    .await?;
+
+    if let Some(stage) = &result.current {
+        let json = serde_json::to_string(stage)
+            .map_err(|error| format!("Could not cache the floor stage: {error}"))?;
+        db::save_cache(&state.db_path, "current-stage", &json)?;
+    } else {
+        db::clear_cache(&state.db_path, "current-stage")?;
+    }
+
+    Ok(result)
+}
+
+#[tauri::command]
 async fn unpair(state: State<'_, EmployeeState>) -> Result<EmployeeStateView, String> {
     *state
         .session
@@ -424,6 +488,8 @@ pub fn run() {
             login_tablet,
             logout_tablet,
             save_arrival,
+            floor_stage,
+            advance_floor_stage,
             retry_pending,
             submission_status,
             unpair

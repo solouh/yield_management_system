@@ -108,6 +108,20 @@ struct ArrivalRequest {
     recorded_by_id: Option<i64>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StageAdvanceRequest {
+    batch_id: i64,
+    user_id: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct StageAdvanceResult {
+    message: String,
+    current: Option<db::FloorStageView>,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SubmissionReceipt {
@@ -192,6 +206,8 @@ pub fn start() -> Result<(), String> {
         let app = Router::new()
             .route("/api/pair", post(pair))
             .route("/api/employee/current-arrival", get(current_arrival))
+            .route("/api/employee/current-stage", get(current_stage))
+            .route("/api/employee/stage/advance", post(advance_stage))
             .route("/api/employee/accounts", get(employee_accounts))
             .route("/api/employee/arrivals", post(submit_arrival))
             .route("/api/employee/arrivals/{id}", get(arrival_status))
@@ -588,6 +604,46 @@ fn load_current_arrival() -> Result<Option<CurrentArrival>, String> {
 async fn current_arrival(headers: HeaderMap) -> Result<Json<Option<CurrentArrival>>, ApiError> {
     let _device = authenticate(&headers)?;
     Ok(Json(load_current_arrival().map_err(internal)?))
+}
+
+async fn current_stage(
+    headers: HeaderMap,
+) -> Result<Json<Option<db::FloorStageView>>, ApiError> {
+    let _device = authenticate(&headers)?;
+    Ok(Json(db::current_floor_stage().map_err(internal)?))
+}
+
+async fn advance_stage(
+    headers: HeaderMap,
+    Json(request): Json<StageAdvanceRequest>,
+) -> Result<Json<StageAdvanceResult>, ApiError> {
+    let _device = authenticate(&headers)?;
+    let display_name = db::active_floor_user(request.user_id)
+        .map_err(|error| ApiError(StatusCode::FORBIDDEN, error))?;
+    let current = db::current_floor_stage()
+        .map_err(internal)?
+        .ok_or_else(|| conflict("No batch is in progress on the floor."))?;
+
+    if current.batch_id != request.batch_id {
+        return Err(conflict(
+            "This batch is no longer the current floor batch. Refresh the tablet.",
+        ));
+    }
+
+    let message = db::advance_batch(
+        request.batch_id,
+        "floor",
+        Some(request.user_id),
+        &display_name,
+    )
+    .map_err(|error| ApiError(StatusCode::BAD_REQUEST, error))?;
+    crate::supabase::push_stage(request.batch_id);
+
+    let next = db::current_floor_stage().map_err(internal)?;
+    Ok(Json(StageAdvanceResult {
+        message,
+        current: next,
+    }))
 }
 
 async fn employee_accounts(

@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { BatchesScreen } from '../screens/BatchesScreen'
 import { ErrorState, LoadingState } from '../components/States'
 import { repository } from '../data/repository'
-import type { NewBatchInput } from '../data/types'
+import type { NewBatchInput, UserRole } from '../data/types'
 import { useAsync } from '../hooks/useAsync'
 import { useNow } from '../useNow'
 
@@ -12,19 +12,23 @@ interface BatchesData {
   kinds: Awaited<ReturnType<typeof repository.listAnimalKinds>>
 }
 
-export function BatchesPage() {
+export function BatchesPage({ role }: { role: UserRole }) {
   const now = useNow()
+  const canRegister = role !== 'booking' && role !== 'floor'
   const [actionMessage, setActionMessage] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const load = useCallback(async (): Promise<BatchesData> => {
+    if (!canRegister) {
+      return { batches: await repository.listBatches(), owners: [], kinds: [] }
+    }
     const [batches, owners, kinds] = await Promise.all([
       repository.listBatches(),
       repository.listOwners(),
       repository.listAnimalKinds(),
     ])
     return { batches, owners, kinds }
-  }, [])
+  }, [canRegister])
   const state = useAsync(load, [load])
 
   async function register(input: NewBatchInput) {
@@ -52,7 +56,7 @@ export function BatchesPage() {
       batches={state.data.batches}
       kinds={state.data.kinds}
       now={now}
-      onRegister={register}
+      onRegister={canRegister ? register : undefined}
       owners={state.data.owners}
     />
   )

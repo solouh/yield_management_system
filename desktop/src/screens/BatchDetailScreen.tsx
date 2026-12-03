@@ -88,7 +88,7 @@ export function BatchDetailScreen({
                 type="button"
               >
                 <Check size={15} aria-hidden="true" />
-                Complete stage
+                Complete {overview.currentStage !== null ? stageLabel(overview.currentStage) : 'stage'}
               </button>
             ) : null}
           </div>

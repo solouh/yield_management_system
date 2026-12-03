@@ -28,7 +28,7 @@ function dateLabel(value: string): string {
 function receiptTitle(status: number): string {
   if (status === 1) return 'Arrival applied'
   if (status === 2) return 'Arrival rejected'
-  return 'Sent to admin'
+  return 'Sent for review'
 }
 
 function weightLabel(value: number): string {
@@ -73,7 +73,7 @@ function ArrivalForm({
   async function save() {
     setMessage(null)
     if (animals.length === 0) {
-      setMessage('The admin has not sent the owner tag list yet.')
+      setMessage('The slaughterhouse has not sent the owner tag list yet.')
       return
     }
 
@@ -204,7 +204,7 @@ function ArrivalForm({
         <div className="floor-card__heading">
           <div>
             <h2>Arrival totals</h2>
-            <p className="muted">Recorded on this tablet first, then sent to the admin.</p>
+            <p className="muted">Recorded on this tablet first, then sent to the office.</p>
           </div>
         </div>
         <div className="arrival-totals arrival-totals--five">
@@ -231,7 +231,7 @@ function ArrivalForm({
         </div>
 
         <label className="field">
-          <span>Notes for the admin</span>
+          <span>Notes for the office</span>
           <textarea
             onChange={(event) => setNotes(event.target.value)}
             placeholder="Optional"
@@ -332,10 +332,10 @@ export function ArrivalScreen({
             <p className="muted">
               {receipt
                 ? receipt.status === 0
-                  ? 'The admin has received it and will review the arrival.'
+                  ? 'The Booking officer has received it and will review the arrival.'
                   : receipt.status === 1
-                    ? 'The admin approved the arrival into the batch.'
-                    : receipt.reviewNote ?? 'The admin rejected this arrival.'
+                    ? 'The Booking officer approved the arrival into the batch.'
+                    : receipt.reviewNote ?? 'The Booking officer rejected this arrival.'
                 : 'No connection to the admin PC. The arrival is safe on this tablet and will sync when the shop Wi-Fi returns.'}
             </p>
             {receipt?.status === 2 ? (
@@ -359,7 +359,7 @@ export function ArrivalScreen({
             <p className="muted">
               {state.offline
                 ? 'The tablet cannot reach the admin PC right now. Saved arrivals will sync when it reconnects.'
-                : 'The admin has not moved a batch to the Arrival stage yet.'}
+                : 'The Booking officer has not moved a batch to the Arrival stage yet.'}
             </p>
             <button className="button button--ghost" onClick={onRetry} type="button">
               <RefreshCw size={15} aria-hidden="true" />

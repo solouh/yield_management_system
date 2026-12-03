@@ -134,9 +134,22 @@ export default function App() {
           element={isOps ? <DashboardPage /> : <Navigate replace to="/bookings" />}
           path="/"
         />
-        <Route element={isOps ? <BatchesPage /> : <RestrictedScreen />} path="/batches" />
-        <Route element={isOps ? <BatchDetailPage /> : <RestrictedScreen />} path="/batches/:batchId" />
-        <Route element={isOps ? <ArrivalsPage /> : <RestrictedScreen />} path="/arrivals" />
+        <Route
+          element={
+            isOps || isBooking ? <BatchesPage role={user.role} /> : <RestrictedScreen />
+          }
+          path="/batches"
+        />
+        <Route
+          element={
+            isOps || isBooking ? <BatchDetailPage role={user.role} /> : <RestrictedScreen />
+          }
+          path="/batches/:batchId"
+        />
+        <Route
+          element={isOps || isBooking ? <ArrivalsPage /> : <RestrictedScreen />}
+          path="/arrivals"
+        />
         <Route
           element={isBooking ? <BookingsPage role={user.role} /> : <RestrictedScreen />}
           path="/bookings"

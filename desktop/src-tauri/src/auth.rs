@@ -142,6 +142,10 @@ impl AuthState {
         self.require(&["admin", "booking"])
     }
 
+    pub fn require_batch_access(&self) -> Result<SessionUser, String> {
+        self.require(&["admin", "supervisor", "booking"])
+    }
+
     pub fn require_admin(&self) -> Result<SessionUser, String> {
         self.require(&["admin"])
     }

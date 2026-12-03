@@ -1,9 +1,11 @@
 import { invoke } from '@tauri-apps/api/core'
 import type {
   EmployeeState,
+  FloorStage,
   PairingPayload,
   SaveArrivalInput,
   SaveArrivalResult,
+  StageAdvanceResult,
   SubmissionReceipt,
 } from './types'
 
@@ -40,6 +42,14 @@ export function logoutTablet() {
 
 export function saveArrival(input: SaveArrivalInput) {
   return invoke<SaveArrivalResult>('save_arrival', { input })
+}
+
+export function loadFloorStage() {
+  return invoke<FloorStage | null>('floor_stage')
+}
+
+export function advanceFloorStage(batchId: number) {
+  return invoke<StageAdvanceResult>('advance_floor_stage', { batchId })
 }
 
 export function retryPending() {

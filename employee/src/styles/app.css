@@ -976,3 +976,112 @@ ol {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ---------- Floor stage console ---------- */
+
+.stage-hero {
+  background: var(--pastel-blue);
+}
+
+.stage-hero .arrival-hero__meta,
+.stage-hero .arrival-hero__facts span {
+  color: var(--pastel-blue-ink);
+}
+
+.floor-stage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.floor-stage {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 9px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.floor-stage__marker {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-faint);
+  font-size: 9.5px;
+  font-weight: 800;
+}
+
+.floor-stage__state {
+  color: var(--text-faint);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.floor-stage--done {
+  color: var(--success);
+}
+
+.floor-stage--done .floor-stage__marker {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.floor-stage--done .floor-stage__state {
+  color: var(--success);
+}
+
+.floor-stage--current {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.floor-stage--current .floor-stage__marker {
+  background: var(--accent-strong);
+  color: #ffffff;
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.floor-stage--current .floor-stage__state {
+  color: var(--accent-ink);
+}
+
+.stage-blockers ul {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--warning);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.stage-blockers .floor-card__heading > svg {
+  color: var(--warning);
+}
+
+.stage-actions {
+  position: sticky;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+}

@@ -57,6 +57,35 @@ pub struct CurrentArrival {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct FloorStage {
+    pub batch_id: i64,
+    pub batch_number: String,
+    pub owner_name: String,
+    pub kind_name: String,
+    pub head_count: i64,
+    pub current_stage: i64,
+    pub completed_stages: Vec<i64>,
+    pub stage_started_at: String,
+    #[serde(default)]
+    pub blockers: Vec<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StageAdvanceResult {
+    pub message: String,
+    pub current: Option<FloorStage>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct StageAdvancePayload {
+    batch_id: i64,
+    user_id: i64,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ArrivalPayload {
     pub id: String,
     pub batch_id: i64,
@@ -273,6 +302,44 @@ pub async fn tablet_accounts(
     let response = client
         .get(format!("{base}/api/employee/accounts"))
         .header(AUTHORIZATION, format!("Bearer {token}"))
+        .send()
+        .await
+        .map_err(|error| format!("Could not reach the admin PC: {error}"))?;
+
+    read_json(response).await
+}
+
+pub async fn current_stage(
+    base_url: &str,
+    token: &str,
+    fingerprint: &str,
+) -> Result<Option<FloorStage>, String> {
+    let base = validate_base_url(base_url)?;
+    let client = client(fingerprint)?;
+    let response = client
+        .get(format!("{base}/api/employee/current-stage"))
+        .header(AUTHORIZATION, format!("Bearer {token}"))
+        .send()
+        .await
+        .map_err(|error| format!("Could not reach the admin PC: {error}"))?;
+
+    read_json(response).await
+}
+
+pub async fn advance_stage(
+    base_url: &str,
+    token: &str,
+    fingerprint: &str,
+    batch_id: i64,
+    user_id: i64,
+) -> Result<StageAdvanceResult, String> {
+    let base = validate_base_url(base_url)?;
+    let client = client(fingerprint)?;
+    let response = client
+        .post(format!("{base}/api/employee/stage/advance"))
+        .header(AUTHORIZATION, format!("Bearer {token}"))
+        .header(CONTENT_TYPE, "application/json")
+        .json(&StageAdvancePayload { batch_id, user_id })
         .send()
         .await
         .map_err(|error| format!("Could not reach the admin PC: {error}"))?;

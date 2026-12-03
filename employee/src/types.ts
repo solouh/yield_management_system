@@ -17,6 +17,23 @@ export interface CurrentArrival {
   animals: CurrentAnimal[]
 }
 
+export interface FloorStage {
+  batchId: number
+  batchNumber: string
+  ownerName: string
+  kindName: string
+  headCount: number
+  currentStage: number
+  completedStages: number[]
+  stageStartedAt: string
+  blockers: string[]
+}
+
+export interface StageAdvanceResult {
+  message: string
+  current: FloorStage | null
+}
+
 export interface SubmissionAnimal {
   tagNumber: string
   liveWeightKg: number
