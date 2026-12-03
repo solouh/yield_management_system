@@ -54,20 +54,20 @@ jobs:
             const repoUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}`;
 
             const fields = [
-              ['✅ Working now — desktop', read('Working now — desktop')],
-              ['✅ Working now — owner website', read('Working now — owner website')],
-              ['🚧 In progress / blockers', read('In progress / blockers')],
-              ['🧪 QA questions', read('QA questions')],
-              ['⏭️ Next', read('Next')],
-              ['🏗️ Architecture', read('Architecture')],
-              ['🛠️ Tech stack', read('Tech stack')],
-              ['🗄️ Data & database', read('Data & database')],
-              ['🚀 Build & run', read('Build & run')],
-              ['🔐 Security & roles', read('Security & roles')],
-              ['🧭 Key decisions', read('Key decisions')]
+              { name: '🖥️ Working now — desktop', value: read('Working now — desktop'), inline: true },
+              { name: '📱 Working now — owner website', value: read('Working now — owner website'), inline: true },
+              { name: '🚧 In progress / blockers', value: read('In progress / blockers'), inline: true },
+              { name: '⏭️ Next', value: read('Next'), inline: true },
+              { name: '🧪 QA questions', value: read('QA questions'), inline: false },
+              { name: '🏗️ Architecture', value: read('Architecture'), inline: true },
+              { name: '🔐 Security & roles', value: read('Security & roles'), inline: true },
+              { name: '🛠️ Tech stack', value: read('Tech stack'), inline: false },
+              { name: '🗄️ Data & database', value: read('Data & database'), inline: false },
+              { name: '🚀 Build & run', value: read('Build & run'), inline: false },
+              { name: '🧭 Key decisions', value: read('Key decisions'), inline: false }
             ]
-              .filter(([, value]) => value)
-              .map(([name, value]) => ({ name, value: clip(value), inline: false }));
+              .filter((field) => field.value)
+              .map((field) => ({ ...field, value: clip(field.value) }));
 
             const body = {
               embeds: [{
