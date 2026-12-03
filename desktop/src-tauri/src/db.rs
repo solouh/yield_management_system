@@ -56,6 +56,60 @@ pub struct DashboardData {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct AnalyticsTotals {
+    pub batches: i64,
+    pub head_count: i64,
+    pub live_weight_kg: f64,
+    pub carcass_weight_kg: f64,
+    pub cut_weight_kg: f64,
+    pub packages: i64,
+    pub carcass_yield_pct: f64,
+    pub cut_yield_pct: f64,
+    pub waste_pct: f64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AnalyticsBatch {
+    pub batch_id: i64,
+    pub batch_number: String,
+    pub owner_name: String,
+    pub kind_name: String,
+    pub completed_at: String,
+    pub head_count: i64,
+    pub live_weight_kg: f64,
+    pub carcass_weight_kg: f64,
+    pub cut_weight_kg: f64,
+    pub packages: i64,
+    pub carcass_yield_pct: f64,
+    pub cut_yield_pct: f64,
+    pub waste_pct: f64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AnalyticsOwner {
+    pub owner_name: String,
+    pub batches: i64,
+    pub head_count: i64,
+    pub live_weight_kg: f64,
+    pub carcass_weight_kg: f64,
+    pub cut_weight_kg: f64,
+    pub packages: i64,
+    pub carcass_yield_pct: f64,
+    pub cut_yield_pct: f64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AnalyticsData {
+    pub totals: AnalyticsTotals,
+    pub batches: Vec<AnalyticsBatch>,
+    pub owners: Vec<AnalyticsOwner>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct StageRecord {
     pub stage: i64,
     pub started_at: String,
@@ -535,8 +589,134 @@ pub fn load_dashboard() -> Result<DashboardData, String> {
     })
 }
 
-pub fn list_batches() -> Result<Vec<BatchOverview>, String> {
+fn yield_pct(part: f64, whole: f64) -> f64 {
+    if whole > 0.0 {
+        ((part / whole) * 1000.0).round() / 10.0
+    } else {
+        0.0
+    }
+}
+
+pub fn load_analytics() -> Result<AnalyticsData, String> {
     let mut batches = overview_query(None)?;
+    batches.retain(|batch| batch.status == 2);
+    batches.sort_by(|a, b| {
+        let a_key = a
+            .completed_at
+            .clone()
+            .unwrap_or_else(|| a.received_date.clone());
+        let b_key = b
+            .completed_at
+            .clone()
+            .unwrap_or_else(|| b.received_date.clone());
+        a_key.cmp(&b_key).then(a.id.cmp(&b.id))
+    });
+
+    #[derive(Default)]
+    struct OwnerAccum {
+        batches: i64,
+        head_count: i64,
+        live_weight_kg: f64,
+        carcass_weight_kg: f64,
+        cut_weight_kg: f64,
+        packages: i64,
+    }
+
+    let mut total_batches = 0i64;
+    let mut total_head = 0i64;
+    let mut total_live = 0.0f64;
+    let mut total_carcass = 0.0f64;
+    let mut total_cut = 0.0f64;
+    let mut total_packages = 0i64;
+    let mut owner_map: std::collections::BTreeMap<String, OwnerAccum> =
+        std::collections::BTreeMap::new();
+    let mut rows = Vec::with_capacity(batches.len());
+
+    for batch in &batches {
+        let live = batch.live_weight_kg.max(0.0);
+        let carcass = batch.carcass_weight_kg.max(0.0);
+        let cut = batch.cut_weight_kg.max(0.0);
+        let carcass_pct = yield_pct(carcass, live);
+        let cut_pct = yield_pct(cut, live);
+        let completed_at = batch
+            .completed_at
+            .clone()
+            .unwrap_or_else(|| batch.received_date.clone());
+
+        total_batches += 1;
+        total_head += batch.head_count;
+        total_live += live;
+        total_carcass += carcass;
+        total_cut += cut;
+        total_packages += batch.packages;
+
+        let owner = owner_map
+            .entry(batch.owner_name.clone())
+            .or_default();
+        owner.batches += 1;
+        owner.head_count += batch.head_count;
+        owner.live_weight_kg += live;
+        owner.carcass_weight_kg += carcass;
+        owner.cut_weight_kg += cut;
+        owner.packages += batch.packages;
+
+        rows.push(AnalyticsBatch {
+            batch_id: batch.id,
+            batch_number: batch.batch_number.clone(),
+            owner_name: batch.owner_name.clone(),
+            kind_name: batch.kind_name.clone(),
+            completed_at,
+            head_count: batch.head_count,
+            live_weight_kg: live,
+            carcass_weight_kg: carcass,
+            cut_weight_kg: cut,
+            packages: batch.packages,
+            carcass_yield_pct: carcass_pct,
+            cut_yield_pct: cut_pct,
+            waste_pct: ((100.0 - cut_pct) * 10.0).round() / 10.0,
+        });
+    }
+
+    let mut owners: Vec<AnalyticsOwner> = owner_map
+        .into_iter()
+        .map(|(owner_name, accum)| AnalyticsOwner {
+            owner_name,
+            batches: accum.batches,
+            head_count: accum.head_count,
+            live_weight_kg: accum.live_weight_kg,
+            carcass_weight_kg: accum.carcass_weight_kg,
+            cut_weight_kg: accum.cut_weight_kg,
+            packages: accum.packages,
+            carcass_yield_pct: yield_pct(accum.carcass_weight_kg, accum.live_weight_kg),
+            cut_yield_pct: yield_pct(accum.cut_weight_kg, accum.live_weight_kg),
+        })
+        .collect();
+    owners.sort_by(|a, b| {
+        b.head_count
+            .cmp(&a.head_count)
+            .then(a.owner_name.cmp(&b.owner_name))
+    });
+
+    let cut_pct = yield_pct(total_cut, total_live);
+
+    Ok(AnalyticsData {
+        totals: AnalyticsTotals {
+            batches: total_batches,
+            head_count: total_head,
+            live_weight_kg: total_live,
+            carcass_weight_kg: total_carcass,
+            cut_weight_kg: total_cut,
+            packages: total_packages,
+            carcass_yield_pct: yield_pct(total_carcass, total_live),
+            cut_yield_pct: cut_pct,
+            waste_pct: ((100.0 - cut_pct) * 10.0).round() / 10.0,
+        },
+        batches: rows,
+        owners,
+    })
+}
+
+pub fn list_batches() -> Result<Vec<BatchOverview>, String> {    let mut batches = overview_query(None)?;
     batches.sort_by(|a, b| b.created_at.cmp(&a.created_at).then(b.id.cmp(&a.id)));
     Ok(batches)
 }

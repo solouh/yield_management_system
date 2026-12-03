@@ -22,7 +22,7 @@ describe('DashboardScreen', () => {
     expect(screen.getByText(/step 7 of 9/i)).toBeInTheDocument()
   })
 
-  it('lists the queue and expiry alerts', () => {
+  it('lists the queue', () => {
     render(
       <MemoryRouter>
         <DashboardScreen data={createDemoDashboard(now)} now={now} />
@@ -31,8 +31,7 @@ describe('DashboardScreen', () => {
 
     expect(screen.getByText('B-2026-0009')).toBeInTheDocument()
     expect(screen.getByText('B-2026-0010')).toBeInTheDocument()
-    expect(screen.getByText('Offal')).toBeInTheDocument()
-    expect(screen.getByText(/2 days left/i)).toBeInTheDocument()
+    expect(screen.queryByText('Expiry watch')).not.toBeInTheDocument()
   })
 
   it('opens the batch detail from the active batch', () => {

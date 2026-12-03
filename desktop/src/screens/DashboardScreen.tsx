@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Package, Play, Scale, TriangleAlert } from 'lucide-react'
+import { Check, ChevronRight, Package, Play, Scale } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '../components/PageHeader'
 import { StageStepper } from '../components/StageStepper'
@@ -229,39 +229,6 @@ export function DashboardScreen({
               Open tablet inbox
               <ChevronRight size={15} aria-hidden="true" />
             </Link>
-          </section>
-
-          <section className="panel">
-            <div className="panel__heading">
-              <h2>Expiry watch</h2>
-              <span className="muted">Next 7 days</span>
-            </div>
-            {data.expiringSoon.length > 0 ? (
-              <div className="expiry-list">
-                {data.expiringSoon.map((alert) => (
-                  <div className="expiry-row" key={alert.lineId}>
-                    <span className="expiry-row__icon">
-                      <TriangleAlert size={15} aria-hidden="true" />
-                    </span>
-                    <div className="expiry-row__body">
-                      <strong>{alert.cutName}</strong>
-                      <span className="muted">
-                        {alert.batchNumber} · {alert.ownerName}
-                      </span>
-                    </div>
-                    <span className="expiry-row__days">
-                      {alert.daysLeft < 0
-                        ? `${Math.abs(alert.daysLeft)} days overdue`
-                        : alert.daysLeft === 0
-                          ? 'Today'
-                          : `${alert.daysLeft} ${alert.daysLeft === 1 ? 'day' : 'days'} left`}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="muted">Nothing expiring in the next week.</p>
-            )}
           </section>
 
           <section className="panel">

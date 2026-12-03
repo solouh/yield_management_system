@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BarChart3, CalendarClock, Users } from 'lucide-react'
+import { CalendarClock, Users } from 'lucide-react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
 import { ErrorState, LoadingState } from './components/States'
@@ -8,6 +8,7 @@ import { repository } from './data/repository'
 import { BatchDetailPage } from './pages/BatchDetailPage'
 import { BatchesPage } from './pages/BatchesPage'
 import { BookingsPage } from './pages/BookingsPage'
+import { AnalyticsPage } from './pages/AnalyticsPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { ArrivalsPage } from './pages/ArrivalsPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -157,35 +158,7 @@ export default function App() {
           path="/owners"
         />
         <Route
-          element={
-            isOps ? (
-              <PlaceholderScreen
-                description="Stock grouped by expiry window, with dispose and restore actions."
-                eyebrow="Stock control"
-                icon={CalendarClock}
-                next={['Expired and due-soon buckets', 'Dispose and restore lines', 'Weight and lot summaries']}
-                title="Expiry"
-              />
-            ) : (
-              <RestrictedScreen />
-            )
-          }
-          path="/expiry"
-        />
-        <Route
-          element={
-            isOps ? (
-              <PlaceholderScreen
-                description="Head processed, average yields, waste and owner performance."
-                eyebrow="Reporting"
-                icon={BarChart3}
-                next={['Period and kind filters', 'Yield charts', 'CSV export']}
-                title="Analytics"
-              />
-            ) : (
-              <RestrictedScreen />
-            )
-          }
+          element={isOps ? <AnalyticsPage /> : <RestrictedScreen />}
           path="/analytics"
         />
         <Route element={isAdmin ? <UsersPage /> : <RestrictedScreen />} path="/users" />

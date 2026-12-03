@@ -8,8 +8,8 @@ use auth::{
     UserRow,
 };
 use db::{
-    BatchDetailData, BatchOverview, DashboardData, EmployeeSubmissionRow, IngestSubmission,
-    NewBatchInput, OptionRow, OwnerAnimalInput,
+    AnalyticsData, BatchDetailData, BatchOverview, DashboardData, EmployeeSubmissionRow,
+    IngestSubmission, NewBatchInput, OptionRow, OwnerAnimalInput,
 };
 use tauri::State;
 
@@ -77,6 +77,12 @@ fn list_audit(state: State<'_, AuthState>, limit: i64) -> Result<Vec<AuditRow>, 
 fn load_dashboard(state: State<'_, AuthState>) -> Result<DashboardData, String> {
     state.require_operations()?;
     db::load_dashboard()
+}
+
+#[tauri::command]
+fn load_analytics(state: State<'_, AuthState>) -> Result<AnalyticsData, String> {
+    state.require_operations()?;
+    db::load_analytics()
 }
 
 #[tauri::command]
@@ -311,6 +317,7 @@ pub fn run() {
             reset_user_secret,
             list_audit,
             load_dashboard,
+            load_analytics,
             list_batches,
             get_batch,
             list_owners,

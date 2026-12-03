@@ -210,6 +210,52 @@ export interface BookingConfirmResult {
   batchNumber: string
 }
 
+export interface AnalyticsTotals {
+  batches: number
+  headCount: number
+  liveWeightKg: number
+  carcassWeightKg: number
+  cutWeightKg: number
+  packages: number
+  carcassYieldPct: number
+  cutYieldPct: number
+  wastePct: number
+}
+
+export interface AnalyticsBatch {
+  batchId: number
+  batchNumber: string
+  ownerName: string
+  kindName: string
+  completedAt: string
+  headCount: number
+  liveWeightKg: number
+  carcassWeightKg: number
+  cutWeightKg: number
+  packages: number
+  carcassYieldPct: number
+  cutYieldPct: number
+  wastePct: number
+}
+
+export interface AnalyticsOwner {
+  ownerName: string
+  batches: number
+  headCount: number
+  liveWeightKg: number
+  carcassWeightKg: number
+  cutWeightKg: number
+  packages: number
+  carcassYieldPct: number
+  cutYieldPct: number
+}
+
+export interface AnalyticsData {
+  totals: AnalyticsTotals
+  batches: AnalyticsBatch[]
+  owners: AnalyticsOwner[]
+}
+
 export interface OptionRow {
   id: number
   name: string

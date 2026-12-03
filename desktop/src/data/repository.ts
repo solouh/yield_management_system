@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { createDemoBatchDetail, createDemoBatches, createDemoDashboard, createDemoSubmissions } from './demo'
 import type {
+  AnalyticsData,
   AuditRow,
   AuthStatus,
   BatchDetailData,
@@ -40,6 +41,7 @@ export interface DesktopRepository {
   resetUserSecret(id: number, secret: string): Promise<UserRow>
   listAudit(limit: number): Promise<AuditRow[]>
   getDashboard(): Promise<DashboardData>
+  loadAnalytics(): Promise<AnalyticsData>
   listBatches(): Promise<BatchOverview[]>
   getBatch(id: number): Promise<BatchDetailData>
   listOwners(): Promise<OptionRow[]>
@@ -246,6 +248,23 @@ const demoRepository: DesktopRepository = {
     return {
       ...dashboard,
       pendingSubmissions: demoSubmissions.filter((submission) => submission.status === 0).length,
+    }
+  },
+  async loadAnalytics() {
+    return {
+      totals: {
+        batches: 0,
+        headCount: 0,
+        liveWeightKg: 0,
+        carcassWeightKg: 0,
+        cutWeightKg: 0,
+        packages: 0,
+        carcassYieldPct: 0,
+        cutYieldPct: 0,
+        wastePct: 0,
+      },
+      batches: [],
+      owners: [],
     }
   },
   async listBatches() {
@@ -459,6 +478,9 @@ const tauriRepository: DesktopRepository = {
   },
   async getDashboard() {
     return invoke<DashboardData>('load_dashboard')
+  },
+  async loadAnalytics() {
+    return invoke<AnalyticsData>('load_analytics')
   },
   async listBatches() {
     return invoke<BatchOverview[]>('list_batches')

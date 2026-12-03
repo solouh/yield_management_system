@@ -1,7 +1,6 @@
 import {
   BarChart3,
   CalendarCheck,
-  CalendarClock,
   Database,
   Inbox,
   LayoutDashboard,
@@ -30,7 +29,6 @@ const NAV_ITEMS = [
   { to: '/bookings', label: 'Bookings', icon: CalendarCheck, end: false, roles: ['admin', 'booking'] as const },
   { to: '/arrivals', label: 'Arrivals', icon: Inbox, end: false, roles: ['admin', 'supervisor'] as const },
   { to: '/owners', label: 'Owners', icon: Users, end: false, roles: ['admin', 'supervisor'] as const },
-  { to: '/expiry', label: 'Expiry', icon: CalendarClock, end: false, roles: ['admin', 'supervisor'] as const },
   { to: '/analytics', label: 'Analytics', icon: BarChart3, end: false, roles: ['admin', 'supervisor'] as const },
   { to: '/users', label: 'Users', icon: UserCog, end: false, roles: ['admin'] as const },
   { to: '/settings', label: 'Settings', icon: Settings, end: false, roles: ['admin'] as const },
