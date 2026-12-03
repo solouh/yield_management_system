@@ -3,6 +3,11 @@ mod db;
 mod supabase;
 mod sync;
 
+use std::env;
+use std::fs;
+use std::path::PathBuf;
+use std::process::Command;
+
 use auth::{
     AuditRow, AuthState, AuthStatus, LoginInput, NewUserInput, SetupAdminInput, UpdateUserInput,
     UserRow,
@@ -95,6 +100,54 @@ fn list_batches(state: State<'_, AuthState>) -> Result<Vec<BatchOverview>, Strin
 fn get_batch(state: State<'_, AuthState>, id: i64) -> Result<BatchDetailData, String> {
     state.require_batch_access()?;
     db::get_batch(id)
+}
+
+#[tauri::command]
+fn save_report_pdf(
+    state: State<'_, AuthState>,
+    file_name: String,
+    bytes: Vec<u8>,
+) -> Result<String, String> {
+    state.require_batch_access()?;
+    if bytes.len() < 4 || &bytes[..4] != b"%PDF" {
+        return Err("The report is not a valid PDF file.".to_string());
+    }
+
+    let local = env::var("LOCALAPPDATA")
+        .map_err(|_| "LOCALAPPDATA is not set, so the reports folder is unknown.".to_string())?;
+    let directory = PathBuf::from(local).join("YieldTrack").join("reports");
+    fs::create_dir_all(&directory)
+        .map_err(|error| format!("Could not create the reports folder: {error}"))?;
+
+    let safe_name = file_name
+        .chars()
+        .map(|character| {
+            if character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.') {
+                character
+            } else {
+                '_'
+            }
+        })
+        .collect::<String>();
+    let safe_name = if safe_name.to_ascii_lowercase().ends_with(".pdf") {
+        safe_name
+    } else {
+        format!("{safe_name}.pdf")
+    };
+    let path = directory.join(safe_name);
+
+    fs::write(&path, bytes).map_err(|error| format!("Could not save the report: {error}"))?;
+
+    #[cfg(target_os = "windows")]
+    {
+        Command::new("cmd")
+            .args(["/C", "start", ""])
+            .arg(&path)
+            .spawn()
+            .map_err(|error| format!("The report was saved but could not be opened: {error}"))?;
+    }
+
+    Ok(path.to_string_lossy().to_string())
 }
 
 #[tauri::command]
@@ -326,6 +379,7 @@ pub fn run() {
             load_analytics,
             list_batches,
             get_batch,
+            save_report_pdf,
             list_owners,
             list_animal_kinds,
             register_batch,

@@ -90,6 +90,28 @@ export function BatchDetailPage({ role }: { role: UserRole }) {
     }
   }
 
+  async function saveReport(kind: 'intake' | 'release') {
+    if (!state.data) return
+    setBusy(true)
+    setActionMessage(null)
+    setActionError(null)
+    try {
+      const detail = state.data
+      const report = await import('../reports/batchReport')
+      const bytes = kind === 'intake' ? report.buildIntakePdf(detail) : report.buildReleasePdf(detail)
+      const fileName =
+        kind === 'intake' ? report.intakeFileName(detail) : report.releaseFileName(detail)
+      const path = await repository.saveReportPdf(fileName, bytes)
+      setActionMessage(
+        `${kind === 'intake' ? 'Intake sheet' : 'Release form'} saved and opened: ${path}`,
+      )
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : String(reason))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   if (!Number.isFinite(id)) {
     return <ErrorState message="That batch id is not valid." />
   }
@@ -116,6 +138,8 @@ export function BatchDetailPage({ role }: { role: UserRole }) {
       now={now}
       onAdvance={canAdvance ? (batchId) => run(() => repository.advanceBatch(batchId)) : undefined}
       onCreateOwnerLink={createOwnerLink}
+      onPrintIntake={() => saveReport('intake')}
+      onPrintRelease={() => saveReport('release')}
       onReopenOwnerDetails={reopenOwnerDetails}
       onSaveOwnerDetails={saveOwnerDetails}
       onStart={canStart ? (batchId) => run(() => repository.startBatch(batchId)) : undefined}

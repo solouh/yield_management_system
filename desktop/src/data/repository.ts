@@ -44,6 +44,7 @@ export interface DesktopRepository {
   loadAnalytics(): Promise<AnalyticsData>
   listBatches(): Promise<BatchOverview[]>
   getBatch(id: number): Promise<BatchDetailData>
+  saveReportPdf(fileName: string, bytes: number[]): Promise<string>
   listOwners(): Promise<OptionRow[]>
   listAnimalKinds(): Promise<OptionRow[]>
   registerBatch(input: NewBatchInput): Promise<BatchOverview>
@@ -274,6 +275,9 @@ const demoRepository: DesktopRepository = {
   async getBatch() {
     return createDemoBatchDetail(new Date())
   },
+  async saveReportPdf() {
+    return 'Report ready'
+  },
   async listOwners() {
     return demoOwners
   },
@@ -489,6 +493,9 @@ const tauriRepository: DesktopRepository = {
   },
   async getBatch(id: number) {
     return invoke<BatchDetailData>('get_batch', { id })
+  },
+  async saveReportPdf(fileName: string, bytes: number[]) {
+    return invoke<string>('save_report_pdf', { fileName, bytes })
   },
   async listOwners() {
     return invoke<OptionRow[]>('list_owners')

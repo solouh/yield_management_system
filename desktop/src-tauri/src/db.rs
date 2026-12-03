@@ -149,8 +149,21 @@ pub struct YieldLineRow {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct BatchOwnerInfo {
+    pub name: String,
+    pub contact_name: String,
+    pub phone: String,
+    pub email: String,
+    pub address: String,
+    pub booking_ref: Option<String>,
+    pub scheduled_at: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BatchDetailData {
     pub overview: BatchOverview,
+    pub owner: BatchOwnerInfo,
     pub stages: Vec<StageRecord>,
     pub animals: Vec<AnimalRow>,
     pub yield_lines: Vec<YieldLineRow>,
@@ -728,6 +741,29 @@ pub fn get_batch(id: i64) -> Result<BatchDetailData, String> {
         .next()
         .ok_or_else(|| format!("Batch {id} was not found."))?;
 
+    let owner = connection
+        .query_row(
+            "SELECT o.Name, COALESCE(o.ContactName, ''), COALESCE(o.Phone, ''),
+                    COALESCE(o.Email, ''), COALESCE(o.Address, ''),
+                    b.BookingRef, b.ScheduledAt
+             FROM Batches b
+             JOIN Owners o ON o.Id = b.OwnerId
+             WHERE b.Id = ?1",
+            params![id],
+            |row| {
+                Ok(BatchOwnerInfo {
+                    name: row.get(0)?,
+                    contact_name: row.get(1)?,
+                    phone: row.get(2)?,
+                    email: row.get(3)?,
+                    address: row.get(4)?,
+                    booking_ref: row.get(5)?,
+                    scheduled_at: row.get(6)?,
+                })
+            },
+        )
+        .map_err(|error| format!("Could not read the owner details: {error}"))?;
+
     let mut stage_statement = connection
         .prepare(
             "SELECT Stage, StartedAt, CompletedAt, Notes
@@ -804,6 +840,7 @@ pub fn get_batch(id: i64) -> Result<BatchDetailData, String> {
 
     Ok(BatchDetailData {
         overview,
+        owner,
         stages,
         animals,
         yield_lines,

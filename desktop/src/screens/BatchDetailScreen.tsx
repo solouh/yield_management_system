@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, ClipboardList, Package, Play, Scale } from 'lucide-react'
+import { ArrowLeft, Check, ClipboardList, Package, Play, Printer, Scale } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { OwnerDetailsPanel } from '../components/OwnerDetailsPanel'
 import { OwnerLinkPanel } from '../components/OwnerLinkPanel'
@@ -23,6 +23,8 @@ export function BatchDetailScreen({
   onSaveOwnerDetails,
   onReopenOwnerDetails,
   onCreateOwnerLink,
+  onPrintIntake,
+  onPrintRelease,
   ownerLink = null,
   busy = false,
   actionMessage,
@@ -36,6 +38,8 @@ export function BatchDetailScreen({
   onSaveOwnerDetails?: (animals: OwnerAnimalInput[]) => Promise<void>
   onReopenOwnerDetails?: () => Promise<void>
   onCreateOwnerLink?: () => Promise<void>
+  onPrintIntake?: () => Promise<void> | void
+  onPrintRelease?: () => Promise<void> | void
   ownerLink?: OwnerLinkInfo | null
   busy?: boolean
   actionMessage?: string | null
@@ -69,6 +73,28 @@ export function BatchDetailScreen({
         actions={
           <div className="detail-actions">
             <StatusPill status={overview.status} />
+            {onPrintIntake && overview.status !== BatchStatus.Cancelled ? (
+              <button
+                className="button button--ghost button--small"
+                disabled={busy}
+                onClick={() => onPrintIntake()}
+                type="button"
+              >
+                <Printer size={14} aria-hidden="true" />
+                Print intake
+              </button>
+            ) : null}
+            {onPrintRelease && overview.status === BatchStatus.Completed ? (
+              <button
+                className="button button--ghost button--small"
+                disabled={busy}
+                onClick={() => onPrintRelease()}
+                type="button"
+              >
+                <Printer size={14} aria-hidden="true" />
+                Print release
+              </button>
+            ) : null}
             {overview.status === BatchStatus.Queued && onStart ? (
               <button
                 className="button button--primary"
@@ -317,7 +343,8 @@ export function BatchDetailScreen({
       </section>
 
       <p className="page-footnote">
-        Report printing, stage actions and batch editing come in the next migration slice.
+        Intake sheets and release forms are printable PDF records. Full batch editing comes in the
+        next slice.
       </p>
     </div>
   )

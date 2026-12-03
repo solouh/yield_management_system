@@ -68,8 +68,19 @@ export interface YieldLineRow extends YieldLine {
   sequence: number
 }
 
+export interface BatchOwnerInfo {
+  name: string
+  contactName: string
+  phone: string
+  email: string
+  address: string
+  bookingRef: string | null
+  scheduledAt: string | null
+}
+
 export interface BatchDetailData {
   overview: BatchOverview
+  owner: BatchOwnerInfo
   stages: StageRecord[]
   animals: AnimalRow[]
   yieldLines: YieldLineRow[]

@@ -258,6 +258,15 @@ export function createDemoBatchDetail(now: Date): BatchDetailData {
 
   return {
     overview,
+    owner: {
+      name: overview.ownerName,
+      contactName: 'Maria Santos',
+      phone: '+63 917 555 0134',
+      email: 'maria@greenvalley.test',
+      address: 'Green Valley Farm, Purok 3',
+      bookingRef: 'YT-3F91C2A7',
+      scheduledAt: isoMinutesAgo(now, 200),
+    },
     stages: [
       stage(now, 0, 200, 185),
       stage(now, 1, 185, 170),
