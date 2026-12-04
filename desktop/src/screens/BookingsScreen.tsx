@@ -33,6 +33,23 @@ function statusLabel(booking: RemoteBooking): string {
   }
 }
 
+function statusExplanation(booking: RemoteBooking): string {
+  if (booking.status === 'requested') {
+    return 'Waiting for the Booking officer to call and confirm.'
+  }
+  if (booking.status === 'confirmed') {
+    const schedule = `Scheduled for ${formatDate(booking.bookingDate)} · ${SLOT_LABELS[booking.slot]}.`
+    return booking.batchNumber ? `${schedule} Batch ${booking.batchNumber} is in the queue.` : schedule
+  }
+  if (booking.status === 'declined') {
+    return 'Declined — the owner was notified.'
+  }
+  if (booking.status === 'cancelled') {
+    return 'Cancelled — the slot is free.'
+  }
+  return 'Completed and closed.'
+}
+
 function statusTone(
   status: RemoteBooking['status'],
 ): 'waiting' | 'confirmed' | 'cancelled' | 'declined' | 'completed' {
@@ -303,19 +320,22 @@ export function BookingsScreen({
             Call the owner, confirm the booking, and the scheduled batch enters the queue.
           </p>
         </div>
-        <div className="bookings-head__actions">
-          <span className="status-pill status-pill--neutral">
-            <span className="status-pill__dot" aria-hidden="true" />
-            {activeCount} active
-          </span>
-          {requests.length > 0 ? (
-            <span className="status-pill status-pill--warning">
-              <span className="status-pill__dot" aria-hidden="true" />
-              {requests.length} {requests.length === 1 ? 'request' : 'requests'}
-            </span>
-          ) : null}
-        </div>
       </div>
+
+      <section className="booking-summary-line" aria-label="Booking status summary">
+        <span>
+          <strong>{activeCount}</strong> active
+        </span>
+        <span>
+          <strong>{waiting.length}</strong> waiting for call
+        </span>
+        <span>
+          <strong>{confirmed.length}</strong> confirmed
+        </span>
+        <span>
+          <strong>{requests.length}</strong> {requests.length === 1 ? 'request' : 'requests'}
+        </span>
+      </section>
 
       {error ? <div className="inline-error">{error}</div> : null}
       {localError ? <div className="inline-error">{localError}</div> : null}
@@ -472,6 +492,15 @@ export function BookingsScreen({
                   ) : null}
                 </div>
               </div>
+
+              <p
+                className={`booking-status-note booking-status-note--${statusTone(
+                  selected.status,
+                )}`}
+              >
+                <strong>{statusLabel(selected)}</strong>
+                <span>{statusExplanation(selected)}</span>
+              </p>
 
               <div className="booking-owner-card">
                 <div>

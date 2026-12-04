@@ -3370,6 +3370,59 @@ svg {
   align-items: start;
 }
 
+.booking-summary-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 18px;
+  padding: 0 2px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+
+.booking-summary-line strong {
+  margin-right: 2px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.booking-status-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.booking-status-note strong {
+  font-weight: 800;
+}
+
+.booking-status-note--waiting {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.booking-status-note--confirmed {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.booking-status-note--cancelled,
+.booking-status-note--declined {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.booking-status-note--completed {
+  background: var(--surface-3);
+  color: var(--text-muted);
+}
+
 .bookings-table-panel {
   gap: 12px;
   padding: 16px;

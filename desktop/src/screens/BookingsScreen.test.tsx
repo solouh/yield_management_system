@@ -174,6 +174,26 @@ describe('BookingsScreen status tabs', () => {
     expect(screen.getByText(/confirmed by/i)).toBeInTheDocument()
     expect(screen.getByText('Maria Santos')).toBeInTheDocument()
   })
+
+  it('shows a status summary and a clear status note', async () => {
+    const user = userEvent.setup()
+    renderScreen([
+      named('waiting', 'requested', 'Green Valley Farm'),
+      named('confirmed', 'confirmed', 'Riverside Farm', {
+        batchNumber: 'B-2026-0011',
+      }),
+    ])
+
+    const summary = screen.getByLabelText('Booking status summary')
+    expect(summary.textContent).toContain('2 active')
+    expect(summary.textContent).toContain('1 waiting for call')
+    expect(screen.getByText(/waiting for the booking officer to call and confirm/i)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: /confirmed/i }))
+
+    expect(screen.getByText(/scheduled for/i)).toBeInTheDocument()
+    expect(screen.getByText(/batch b-2026-0011 is in the queue/i)).toBeInTheDocument()
+  })
 })
 
 describe('BookingsScreen archive', () => {
