@@ -264,6 +264,8 @@ export function createDemoBatchDetail(now: Date): BatchDetailData {
       phone: '+63 917 555 0134',
       email: 'maria@greenvalley.test',
       address: 'Green Valley Farm, Purok 3',
+      latitude: 8.9475,
+      longitude: 125.5406,
       bookingRef: 'YT-3F91C2A7',
       scheduledAt: isoMinutesAgo(now, 200),
     },

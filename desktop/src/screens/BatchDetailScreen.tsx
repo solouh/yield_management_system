@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, Check, ClipboardList, Package, Play, Printer, Scale } from 'lucide-react'
+import { ArrowLeft, Check, ClipboardList, Mail, MapPin, Package, Phone, Play, Printer, Scale } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { OwnerDetailsPanel } from '../components/OwnerDetailsPanel'
 import { OwnerLinkPanel } from '../components/OwnerLinkPanel'
@@ -47,7 +47,7 @@ export function BatchDetailScreen({
   actionMessage?: string | null
   actionError?: string | null
 }) {
-  const { overview, stages, animals, yieldLines } = detail
+  const { overview, stages, animals, yieldLines, owner } = detail
   const [animalSearch, setAnimalSearch] = useState('')
   const [animalPage, setAnimalPage] = useState(1)
   const [lineSearch, setLineSearch] = useState('')
@@ -100,6 +100,10 @@ export function BatchDetailScreen({
       yieldLines: yieldLines.filter((line) => line.animalId === animal.id),
     })),
   )
+  const mapUrl =
+    owner.latitude != null && owner.longitude != null
+      ? `https://www.openstreetmap.org/?mlat=${owner.latitude}&mlon=${owner.longitude}#map=16/${owner.latitude}/${owner.longitude}`
+      : null
 
   return (
     <div className="page">
@@ -201,6 +205,41 @@ export function BatchDetailScreen({
             <strong>{batchSummary.packages}</strong>
             <small>{batchSummary.wastePct}% waste</small>
           </div>
+        </div>
+      </section>
+
+      <section className="panel">
+        <div className="panel__heading">
+          <h2>Owner &amp; location</h2>
+          <span className="muted">
+            {owner.bookingRef ? `Booking ${owner.bookingRef}` : 'No booking reference'}
+            {owner.scheduledAt ? ` · ${formatDateTime(owner.scheduledAt)}` : ''}
+          </span>
+        </div>
+        <div className="booking-owner-card">
+          <div>
+            <span className="muted">Contact</span>
+            <strong>{owner.contactName || owner.name}</strong>
+          </div>
+          <a href={`tel:${owner.phone}`}>
+            <Phone size={14} aria-hidden="true" />
+            {owner.phone || 'No phone'}
+          </a>
+          <a href={`mailto:${owner.email}`}>
+            <Mail size={14} aria-hidden="true" />
+            {owner.email || 'No email'}
+          </a>
+          <span>
+            <MapPin size={14} aria-hidden="true" />
+            {owner.address || 'No address'}
+          </span>
+          {mapUrl ? (
+            <a href={mapUrl} rel="noreferrer" target="_blank">
+              Open farm pin on the map
+            </a>
+          ) : (
+            <span className="muted">No map pin on the owner profile.</span>
+          )}
         </div>
       </section>
 

@@ -74,6 +74,8 @@ export interface BatchOwnerInfo {
   phone: string
   email: string
   address: string
+  latitude: number | null
+  longitude: number | null
   bookingRef: string | null
   scheduledAt: string | null
 }

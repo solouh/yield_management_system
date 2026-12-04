@@ -155,6 +155,8 @@ pub struct BatchOwnerInfo {
     pub phone: String,
     pub email: String,
     pub address: String,
+    pub latitude: Option<f64>,
+    pub longitude: Option<f64>,
     pub booking_ref: Option<String>,
     pub scheduled_at: Option<String>,
 }
@@ -745,6 +747,7 @@ pub fn get_batch(id: i64) -> Result<BatchDetailData, String> {
         .query_row(
             "SELECT o.Name, COALESCE(o.ContactName, ''), COALESCE(o.Phone, ''),
                     COALESCE(o.Email, ''), COALESCE(o.Address, ''),
+                    o.Latitude, o.Longitude,
                     b.BookingRef, b.ScheduledAt
              FROM Batches b
              JOIN Owners o ON o.Id = b.OwnerId
@@ -757,8 +760,10 @@ pub fn get_batch(id: i64) -> Result<BatchDetailData, String> {
                     phone: row.get(2)?,
                     email: row.get(3)?,
                     address: row.get(4)?,
-                    booking_ref: row.get(5)?,
-                    scheduled_at: row.get(6)?,
+                    latitude: row.get(5)?,
+                    longitude: row.get(6)?,
+                    booking_ref: row.get(7)?,
+                    scheduled_at: row.get(8)?,
                 })
             },
         )

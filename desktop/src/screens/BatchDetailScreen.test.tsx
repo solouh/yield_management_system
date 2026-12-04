@@ -68,4 +68,17 @@ describe('BatchDetailScreen', () => {
     expect(screen.getAllByText('Ham').length).toBeGreaterThan(0)
     expect(screen.queryByText('Offal')).not.toBeInTheDocument()
   })
+
+  it('shows the owner map pin for the batch', () => {
+    render(
+      <MemoryRouter>
+        <BatchDetailScreen detail={createDemoBatchDetail(now)} now={now} />
+      </MemoryRouter>,
+    )
+
+    const mapLink = screen.getByRole('link', { name: /open farm pin on the map/i })
+    expect(mapLink).toHaveAttribute('href', expect.stringContaining('openstreetmap.org'))
+    expect(mapLink.getAttribute('href')).toContain('mlat=8.9475')
+    expect(mapLink.getAttribute('href')).toContain('mlon=125.5406')
+  })
 })
