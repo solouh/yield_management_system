@@ -140,6 +140,7 @@ export function BatchDetailPage({ role }: { role: UserRole }) {
       onCreateOwnerLink={createOwnerLink}
       onPrintIntake={() => saveReport('intake')}
       onPrintRelease={() => saveReport('release')}
+      onOpenMap={(url) => void repository.openExternalUrl(url)}
       onReopenOwnerDetails={reopenOwnerDetails}
       onSaveOwnerDetails={saveOwnerDetails}
       onStart={canStart ? (batchId) => run(() => repository.startBatch(batchId)) : undefined}

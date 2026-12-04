@@ -125,6 +125,7 @@ export function BookingsScreen({
   onMove,
   onDismiss,
   onRestore,
+  onOpenMap,
 }: {
   bookings: RemoteBooking[]
   role: UserRole
@@ -136,6 +137,7 @@ export function BookingsScreen({
   onMove: (id: string, bookingDate: string, slot: number) => Promise<void>
   onDismiss: (id: string) => Promise<void>
   onRestore: (id: string) => Promise<void>
+  onOpenMap?: (url: string) => void
 }) {
   const waiting = bookings
     .filter((booking) => booking.status === 'requested')
@@ -520,7 +522,19 @@ export function BookingsScreen({
                   {selected.owner.address || 'No address'}
                 </span>
                 {mapUrl ? (
-                  <a href={mapUrl} rel="noreferrer" target="_blank">
+                  <a
+                    href={mapUrl}
+                    onClick={(event) => {
+                      event.preventDefault()
+                      if (onOpenMap) {
+                        onOpenMap(mapUrl)
+                      } else {
+                        window.open(mapUrl, '_blank', 'noopener')
+                      }
+                    }}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
                     Open farm pin on the map
                   </a>
                 ) : (

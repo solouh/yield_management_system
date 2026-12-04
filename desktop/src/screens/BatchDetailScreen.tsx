@@ -27,6 +27,7 @@ export function BatchDetailScreen({
   onCreateOwnerLink,
   onPrintIntake,
   onPrintRelease,
+  onOpenMap,
   ownerLink = null,
   busy = false,
   actionMessage,
@@ -42,6 +43,7 @@ export function BatchDetailScreen({
   onCreateOwnerLink?: () => Promise<void>
   onPrintIntake?: () => Promise<void> | void
   onPrintRelease?: () => Promise<void> | void
+  onOpenMap?: (url: string) => void
   ownerLink?: OwnerLinkInfo | null
   busy?: boolean
   actionMessage?: string | null
@@ -234,7 +236,19 @@ export function BatchDetailScreen({
             {owner.address || 'No address'}
           </span>
           {mapUrl ? (
-            <a href={mapUrl} rel="noreferrer" target="_blank">
+            <a
+              href={mapUrl}
+              onClick={(event) => {
+                event.preventDefault()
+                if (onOpenMap) {
+                  onOpenMap(mapUrl)
+                } else {
+                  window.open(mapUrl, '_blank', 'noopener')
+                }
+              }}
+              rel="noreferrer"
+              target="_blank"
+            >
               Open farm pin on the map
             </a>
           ) : (

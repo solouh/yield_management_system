@@ -48,6 +48,7 @@ export interface DesktopRepository {
   listBatches(): Promise<BatchOverview[]>
   getBatch(id: number): Promise<BatchDetailData>
   saveReportPdf(fileName: string, bytes: number[]): Promise<string>
+  openExternalUrl(url: string): Promise<void>
   listOwners(): Promise<OptionRow[]>
   listAnimalKinds(): Promise<OptionRow[]>
   registerBatch(input: NewBatchInput): Promise<BatchOverview>
@@ -268,8 +269,7 @@ const demoRepository: DesktopRepository = {
   },
   async listAudit() {
     return [...demoAudit]
-  },
-  async searchAudit(input) {
+  },  async searchAudit(input) {
     const search = (input.search ?? '').trim().toLowerCase()
     const entity = input.entityType ?? ''
     const filtered = demoAudit.filter((entry) => {
@@ -325,6 +325,9 @@ const demoRepository: DesktopRepository = {
   },
   async saveReportPdf() {
     return 'Report ready'
+  },
+  async openExternalUrl(url: string) {
+    window.open(url, '_blank', 'noopener')
   },
   async listOwners() {
     return demoOwners
@@ -547,6 +550,9 @@ const tauriRepository: DesktopRepository = {
   },
   async saveReportPdf(fileName: string, bytes: number[]) {
     return invoke<string>('save_report_pdf', { fileName, bytes })
+  },
+  async openExternalUrl(url: string) {
+    return invoke<void>('open_external_url', { url })
   },
   async listOwners() {
     return invoke<OptionRow[]>('list_owners')

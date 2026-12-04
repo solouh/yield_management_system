@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { BatchDetailScreen } from './BatchDetailScreen'
 import { createDemoBatchDetail } from '../data/demo'
 
@@ -69,10 +69,16 @@ describe('BatchDetailScreen', () => {
     expect(screen.queryByText('Offal')).not.toBeInTheDocument()
   })
 
-  it('shows the owner map pin for the batch', () => {
+  it('opens the owner map pin through the desktop handler', async () => {
+    const user = userEvent.setup()
+    const onOpenMap = vi.fn()
     render(
       <MemoryRouter>
-        <BatchDetailScreen detail={createDemoBatchDetail(now)} now={now} />
+        <BatchDetailScreen
+          detail={createDemoBatchDetail(now)}
+          now={now}
+          onOpenMap={onOpenMap}
+        />
       </MemoryRouter>,
     )
 
@@ -80,5 +86,8 @@ describe('BatchDetailScreen', () => {
     expect(mapLink).toHaveAttribute('href', expect.stringContaining('openstreetmap.org'))
     expect(mapLink.getAttribute('href')).toContain('mlat=8.9475')
     expect(mapLink.getAttribute('href')).toContain('mlon=125.5406')
+
+    await user.click(mapLink)
+    expect(onOpenMap).toHaveBeenCalledWith(expect.stringContaining('openstreetmap.org'))
   })
 })

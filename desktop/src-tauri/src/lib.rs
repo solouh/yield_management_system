@@ -171,6 +171,46 @@ fn save_report_pdf(
 }
 
 #[tauri::command]
+fn open_external_url(state: State<'_, AuthState>, url: String) -> Result<(), String> {
+    state.require_batch_access()?;
+    let trimmed = url.trim();
+    if !(trimmed.starts_with("https://") || trimmed.starts_with("http://")) {
+        return Err("Only web links can be opened.".to_string());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler"])
+            .arg(trimmed)
+            .spawn()
+            .map_err(|error| format!("Could not open the map link: {error}"))?;
+        return Ok(());
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("open")
+            .arg(trimmed)
+            .spawn()
+            .map_err(|error| format!("Could not open the map link: {error}"))?;
+        return Ok(());
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        Command::new("xdg-open")
+            .arg(trimmed)
+            .spawn()
+            .map_err(|error| format!("Could not open the map link: {error}"))?;
+        return Ok(());
+    }
+
+    #[allow(unreachable_code)]
+    Err("Opening web links is not supported on this platform.".to_string())
+}
+
+#[tauri::command]
 fn list_owners(state: State<'_, AuthState>) -> Result<Vec<OptionRow>, String> {
     state.require_operations()?;
     db::list_owners()
@@ -484,6 +524,7 @@ pub fn run() {
             list_batches,
             get_batch,
             save_report_pdf,
+            open_external_url,
             list_owners,
             list_animal_kinds,
             register_batch,

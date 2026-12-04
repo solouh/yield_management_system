@@ -69,6 +69,7 @@ function renderScreen(
   bookings: RemoteBooking[],
   role: 'admin' | 'booking' = 'admin',
   onRestore = vi.fn().mockResolvedValue(undefined),
+  onOpenMap = vi.fn(),
 ) {
   render(
     <BookingsScreen
@@ -80,11 +81,12 @@ function renderScreen(
       onDecline={vi.fn()}
       onDismiss={vi.fn()}
       onMove={vi.fn()}
+      onOpenMap={onOpenMap}
       onRestore={onRestore}
       role={role}
     />,
   )
-  return { onRestore }
+  return { onRestore, onOpenMap }
 }
 
 describe('BookingsScreen status tabs', () => {
@@ -193,6 +195,27 @@ describe('BookingsScreen status tabs', () => {
 
     expect(screen.getByText(/scheduled for/i)).toBeInTheDocument()
     expect(screen.getByText(/batch b-2026-0011 is in the queue/i)).toBeInTheDocument()
+  })
+
+  it('opens the owner map pin through the desktop handler', async () => {
+    const user = userEvent.setup()
+    const onOpenMap = vi.fn()
+    const baseOwner = booking('x', 'requested').owner
+    renderScreen(
+      [
+        named('confirmed', 'confirmed', 'Green Valley Farm', {
+          owner: { ...baseOwner, latitude: 14.6279, longitude: 121.2336 },
+        }),
+      ],
+      'admin',
+      undefined,
+      onOpenMap,
+    )
+
+    await user.click(screen.getByRole('tab', { name: /confirmed/i }))
+    await user.click(screen.getByRole('link', { name: /open farm pin on the map/i }))
+
+    expect(onOpenMap).toHaveBeenCalledWith(expect.stringContaining('openstreetmap.org'))
   })
 })
 
