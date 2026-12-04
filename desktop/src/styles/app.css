@@ -3374,14 +3374,26 @@ svg {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 18px;
+  gap: 0;
   padding: 0 2px;
   color: var(--text-muted);
   font-size: 10.5px;
 }
 
+.booking-summary-line > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 0 14px;
+  border-left: 1px solid var(--border-soft);
+}
+
+.booking-summary-line > span:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
 .booking-summary-line strong {
-  margin-right: 2px;
   color: var(--text);
   font-size: 12px;
   font-weight: 800;
