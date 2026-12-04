@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ArrowLeft, Check, ClipboardList, Package, Play, Printer, Scale } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { OwnerDetailsPanel } from '../components/OwnerDetailsPanel'
@@ -6,6 +7,7 @@ import { PageHeader } from '../components/PageHeader'
 import { StageStepper } from '../components/StageStepper'
 import { StageTimeline } from '../components/StageTimeline'
 import { StatusPill } from '../components/StatusPill'
+import { TABLE_PAGE_SIZE, TablePagination, TableSearch } from '../components/TableControls'
 import type { BatchDetailData, OwnerAnimalInput, OwnerLinkInfo } from '../data/types'
 import { currentStage, progressFor, stageLabel, summarizeInspection } from '../domain/stages'
 import { elapsedText, formatDate, formatDateTime, relativeTime } from '../domain/time'
@@ -46,6 +48,49 @@ export function BatchDetailScreen({
   actionError?: string | null
 }) {
   const { overview, stages, animals, yieldLines } = detail
+  const [animalSearch, setAnimalSearch] = useState('')
+  const [animalPage, setAnimalPage] = useState(1)
+  const [lineSearch, setLineSearch] = useState('')
+  const [linePage, setLinePage] = useState(1)
+  const animalQuery = animalSearch.trim().toLowerCase()
+  const lineQuery = lineSearch.trim().toLowerCase()
+  const filteredAnimals = animalQuery
+    ? animals.filter((animal) =>
+        [
+          animal.sequence,
+          animal.tagNumber ?? '',
+          inspectionLabel(animal.inspectionStatus),
+          animal.inspectionNotes ?? '',
+          animal.notes ?? '',
+        ]
+          .join(' ')
+          .toLowerCase()
+          .includes(animalQuery),
+      )
+    : animals
+  const filteredLines = lineQuery
+    ? yieldLines.filter((line) =>
+        [
+          line.sequence,
+          line.cutName,
+          storageLabel(line.storageType),
+          line.isDisposed ? 'disposed' : 'in stock',
+          formatDate(line.packDate),
+          formatDate(line.expiryDate),
+        ]
+          .join(' ')
+          .toLowerCase()
+          .includes(lineQuery),
+      )
+    : yieldLines
+  const animalPageCount = Math.max(1, Math.ceil(filteredAnimals.length / TABLE_PAGE_SIZE))
+  const animalCurrentPage = Math.min(animalPage, animalPageCount)
+  const animalStart = (animalCurrentPage - 1) * TABLE_PAGE_SIZE
+  const pageAnimals = filteredAnimals.slice(animalStart, animalStart + TABLE_PAGE_SIZE)
+  const linePageCount = Math.max(1, Math.ceil(filteredLines.length / TABLE_PAGE_SIZE))
+  const lineCurrentPage = Math.min(linePage, linePageCount)
+  const lineStart = (lineCurrentPage - 1) * TABLE_PAGE_SIZE
+  const pageLines = filteredLines.slice(lineStart, lineStart + TABLE_PAGE_SIZE)
   const openStage = currentStage(stages)
   const progress = progressFor(stages)
   const inspection = summarizeInspection(animals)
@@ -260,49 +305,78 @@ export function BatchDetailScreen({
           <h2>Animals</h2>
           <span className="muted">{animals.length} on record</span>
         </div>
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th className="numeric">#</th>
-                <th>Tag</th>
-                <th className="numeric">Live</th>
-                <th className="numeric">Carcass</th>
-                <th className="numeric">Carcass yield</th>
-                <th>Inspection</th>
-                <th className="numeric">Pkgs</th>
-              </tr>
-            </thead>
-            <tbody>
-              {animals.map((animal) => {
-                const lines = yieldLines.filter((line) => line.animalId === animal.id)
-                const packages = lines.reduce((total, line) => total + line.packages, 0)
-                const carcassPct =
-                  animal.hotCarcassKg != null
-                    ? percent(animal.hotCarcassKg, animal.liveWeightKg)
-                    : null
-
-                return (
-                  <tr key={animal.id}>
-                    <td className="numeric">{animal.sequence}</td>
-                    <td>{animal.tagNumber ?? '—'}</td>
-                    <td className="numeric">
-                      {formatWeight(animal.liveWeightKg, weightUnit)}
-                    </td>
-                    <td className="numeric">
-                      {animal.hotCarcassKg != null
-                        ? formatWeight(animal.hotCarcassKg, weightUnit)
-                        : '—'}
-                    </td>
-                    <td className="numeric">{carcassPct != null ? `${carcassPct}%` : '—'}</td>
-                    <td>{inspectionLabel(animal.inspectionStatus)}</td>
-                    <td className="numeric">{packages}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+        <div className="table-toolbar">
+          <TableSearch
+            label="Search animals"
+            onChange={(value) => {
+              setAnimalSearch(value)
+              setAnimalPage(1)
+            }}
+            placeholder="Tag, inspection…"
+            value={animalSearch}
+          />
+          <span className="muted">
+            {filteredAnimals.length} {filteredAnimals.length === 1 ? 'animal' : 'animals'}
+          </span>
         </div>
+        {filteredAnimals.length === 0 ? (
+          <p className="muted">No animals match this search.</p>
+        ) : (
+          <>
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th className="numeric">#</th>
+                    <th>Tag</th>
+                    <th className="numeric">Live</th>
+                    <th className="numeric">Carcass</th>
+                    <th className="numeric">Carcass yield</th>
+                    <th>Inspection</th>
+                    <th className="numeric">Pkgs</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pageAnimals.map((animal) => {
+                    const lines = yieldLines.filter((line) => line.animalId === animal.id)
+                    const packages = lines.reduce((total, line) => total + line.packages, 0)
+                    const carcassPct =
+                      animal.hotCarcassKg != null
+                        ? percent(animal.hotCarcassKg, animal.liveWeightKg)
+                        : null
+
+                    return (
+                      <tr key={animal.id}>
+                        <td className="numeric">{animal.sequence}</td>
+                        <td>{animal.tagNumber ?? '—'}</td>
+                        <td className="numeric">
+                          {formatWeight(animal.liveWeightKg, weightUnit)}
+                        </td>
+                        <td className="numeric">
+                          {animal.hotCarcassKg != null
+                            ? formatWeight(animal.hotCarcassKg, weightUnit)
+                            : '—'}
+                        </td>
+                        <td className="numeric">{carcassPct != null ? `${carcassPct}%` : '—'}</td>
+                        <td>{inspectionLabel(animal.inspectionStatus)}</td>
+                        <td className="numeric">{packages}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <TablePagination
+              itemLabel="animals"
+              onPageChange={setAnimalPage}
+              page={animalCurrentPage}
+              pageCount={animalPageCount}
+              pageSize={TABLE_PAGE_SIZE}
+              total={filteredAnimals.length}
+            />
+          </>
+        )}
       </section>
 
       <section className="panel">
@@ -310,36 +384,65 @@ export function BatchDetailScreen({
           <h2>Yield lines</h2>
           <span className="muted">{yieldLines.length} packed lines</span>
         </div>
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th className="numeric">Animal</th>
-                <th>Cut</th>
-                <th className="numeric">Weight</th>
-                <th className="numeric">Pkgs</th>
-                <th>Storage</th>
-                <th>Packed</th>
-                <th>Expiry</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {yieldLines.map((line) => (
-                <tr key={line.id}>
-                  <td className="numeric">{line.sequence}</td>
-                  <td>{line.cutName}</td>
-                  <td className="numeric">{formatWeight(line.weightKg, weightUnit)}</td>
-                  <td className="numeric">{line.packages}</td>
-                  <td>{storageLabel(line.storageType)}</td>
-                  <td>{formatDate(line.packDate)}</td>
-                  <td>{formatDate(line.expiryDate)}</td>
-                  <td>{line.isDisposed ? 'Disposed' : 'In stock'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="table-toolbar">
+          <TableSearch
+            label="Search yield lines"
+            onChange={(value) => {
+              setLineSearch(value)
+              setLinePage(1)
+            }}
+            placeholder="Cut, storage, status…"
+            value={lineSearch}
+          />
+          <span className="muted">
+            {filteredLines.length} {filteredLines.length === 1 ? 'line' : 'lines'}
+          </span>
         </div>
+        {filteredLines.length === 0 ? (
+          <p className="muted">No yield lines match this search.</p>
+        ) : (
+          <>
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th className="numeric">Animal</th>
+                    <th>Cut</th>
+                    <th className="numeric">Weight</th>
+                    <th className="numeric">Pkgs</th>
+                    <th>Storage</th>
+                    <th>Packed</th>
+                    <th>Expiry</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pageLines.map((line) => (
+                    <tr key={line.id}>
+                      <td className="numeric">{line.sequence}</td>
+                      <td>{line.cutName}</td>
+                      <td className="numeric">{formatWeight(line.weightKg, weightUnit)}</td>
+                      <td className="numeric">{line.packages}</td>
+                      <td>{storageLabel(line.storageType)}</td>
+                      <td>{formatDate(line.packDate)}</td>
+                      <td>{formatDate(line.expiryDate)}</td>
+                      <td>{line.isDisposed ? 'Disposed' : 'In stock'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <TablePagination
+              itemLabel="yield lines"
+              onPageChange={setLinePage}
+              page={lineCurrentPage}
+              pageCount={linePageCount}
+              pageSize={TABLE_PAGE_SIZE}
+              total={filteredLines.length}
+            />
+          </>
+        )}
       </section>
 
       <p className="page-footnote">

@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { BatchDetailScreen } from './BatchDetailScreen'
@@ -31,5 +32,40 @@ describe('BatchDetailScreen', () => {
     expect(screen.getByText('H-001')).toBeInTheDocument()
     expect(screen.getAllByText('Ham').length).toBeGreaterThan(0)
     expect(screen.getAllByText('12').length).toBeGreaterThan(0)
+  })
+
+  it('limits and pages the animal table', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <BatchDetailScreen detail={createDemoBatchDetail(now)} now={now} />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Showing 1–10 of 12 animals')).toBeInTheDocument()
+    expect(screen.queryByText('H-012')).not.toBeInTheDocument()
+
+    const panel = screen.getByRole('heading', { name: 'Animals' }).closest('.panel')
+    await user.click(within(panel as HTMLElement).getByRole('button', { name: /next page/i }))
+
+    expect(screen.getByText('Showing 11–12 of 12 animals')).toBeInTheDocument()
+    expect(screen.getByText('H-012')).toBeInTheDocument()
+  })
+
+  it('searches the yield lines inside a batch', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <BatchDetailScreen detail={createDemoBatchDetail(now)} now={now} />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Showing 1–10 of 36 yield lines')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Search yield lines'), 'Ham')
+
+    expect(screen.getByText('Showing 1–6 of 6 yield lines')).toBeInTheDocument()
+    expect(screen.getAllByText('Ham').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Offal')).not.toBeInTheDocument()
   })
 })
