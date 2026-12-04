@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { AlertTriangle, Check, ChevronLeft, HeartPulse, Inbox, Skull, X } from 'lucide-react'
 import { CloudInbox } from '../components/CloudInbox'
 import { PageHeader } from '../components/PageHeader'
+import { TABLE_PAGE_SIZE, TablePagination, TableSearch } from '../components/TableControls'
 import type { AnimalCondition, CloudSubmission, EmployeeSubmission } from '../data/types'
 import { parseTimestamp, relativeTime, toDateOnly } from '../domain/time'
 import { WeightUnit } from '../domain/types'
@@ -72,6 +73,23 @@ function emptyMessage(tab: StatusTab): { title: string; copy: string } {
     title: 'No rejected arrivals',
     copy: 'Rejected submissions stay here for the audit trail.',
   }
+}
+
+function arrivalMatches(submission: EmployeeSubmission, query: string): boolean {
+  const haystack = [
+    submission.batchNumber,
+    submission.ownerName,
+    submission.kindName,
+    submission.deviceId,
+    submission.recordedByName ?? '',
+    statusLabel(submission.status),
+    submission.deadCount > 0 ? 'dead' : '',
+    limpingCount(submission) > 0 ? 'limping' : '',
+  ]
+    .join(' ')
+    .toLowerCase()
+
+  return haystack.includes(query)
 }
 
 function ConditionMark({ condition }: { condition: AnimalCondition }) {
@@ -156,6 +174,9 @@ export function ArrivalsScreen({
   const [rejecting, setRejecting] = useState(false)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const [tagPage, setTagPage] = useState(1)
 
   const pending = submissions.filter((submission) => submission.status === 0)
   const applied = submissions.filter((submission) => submission.status === 1)
@@ -163,12 +184,28 @@ export function ArrivalsScreen({
   const tabSubmissions = submissions.filter(
     (submission) => submission.status === TAB_STATUS[tab],
   )
+  const searchTerm = search.trim().toLowerCase()
+  const filteredSubmissions = searchTerm
+    ? tabSubmissions.filter((submission) => arrivalMatches(submission, searchTerm))
+    : tabSubmissions
+  const pageCount = Math.max(1, Math.ceil(filteredSubmissions.length / TABLE_PAGE_SIZE))
+  const currentPage = Math.min(page, pageCount)
+  const pageStart = (currentPage - 1) * TABLE_PAGE_SIZE
+  const pageSubmissions = filteredSubmissions.slice(pageStart, pageStart + TABLE_PAGE_SIZE)
   const selected = selectedId
     ? submissions.find((submission) => submission.id === selectedId) ?? null
     : null
 
   const totalWeight = selected ? submissionWeight(selected) : 0
   const limping = selected ? limpingCount(selected) : 0
+  const tagPageCount = selected
+    ? Math.max(1, Math.ceil(selected.animals.length / TABLE_PAGE_SIZE))
+    : 1
+  const currentTagPage = Math.min(tagPage, tagPageCount)
+  const tagStart = (currentTagPage - 1) * TABLE_PAGE_SIZE
+  const tagAnimals = selected
+    ? selected.animals.slice(tagStart, tagStart + TABLE_PAGE_SIZE)
+    : []
   const oldestPending = pending.reduce<EmployeeSubmission | null>((oldest, submission) => {
     if (!oldest) return submission
     return parseTimestamp(submission.recordedAt) < parseTimestamp(oldest.recordedAt)
@@ -196,12 +233,23 @@ export function ArrivalsScreen({
     setSelectedId(id)
     setRejecting(false)
     setNote('')
+    setTagPage(1)
   }
 
   function close() {
     setSelectedId(null)
     setRejecting(false)
     setNote('')
+  }
+
+  function changeTab(next: StatusTab) {
+    setTab(next)
+    setPage(1)
+  }
+
+  function changeSearch(next: string) {
+    setSearch(next)
+    setPage(1)
   }
 
   async function approve() {
@@ -311,21 +359,38 @@ export function ArrivalsScreen({
                   </tr>
                 </thead>
                 <tbody>
-                  {selected.animals.map((animal, index) => (
-                    <tr key={`${selected.id}-${index}`}>
-                      <td className="numeric">{index + 1}</td>
-                      <td>{animal.tagNumber ?? `Auto ${String(index + 1).padStart(3, '0')}`}</td>
-                      <td className="numeric">
-                        {formatWeight(animal.liveWeightKg, WeightUnit.Kilograms)}
-                      </td>
-                      <td>
-                        <ConditionMark condition={animal.condition} />
-                      </td>
-                    </tr>
-                  ))}
+                  {tagAnimals.map((animal, index) => {
+                    const absoluteIndex = tagStart + index + 1
+                    return (
+                      <tr key={`${selected.id}-${absoluteIndex}`}>
+                        <td className="numeric">{absoluteIndex}</td>
+                        <td>
+                          {animal.tagNumber ??
+                            `Auto ${String(absoluteIndex).padStart(3, '0')}`}
+                        </td>
+                        <td className="numeric">
+                          {formatWeight(animal.liveWeightKg, WeightUnit.Kilograms)}
+                        </td>
+                        <td>
+                          <ConditionMark condition={animal.condition} />
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
+
+            {selected.animals.length > 0 ? (
+              <TablePagination
+                itemLabel="tags"
+                onPageChange={setTagPage}
+                page={currentTagPage}
+                pageCount={tagPageCount}
+                pageSize={TABLE_PAGE_SIZE}
+                total={selected.animals.length}
+              />
+            ) : null}
           </section>
 
           <aside className="panel arrival-decision">
@@ -420,7 +485,12 @@ export function ArrivalsScreen({
     )
   }
 
-  const empty = emptyMessage(tab)
+  const empty = searchTerm
+    ? {
+        title: 'No matching arrivals',
+        copy: `No batches, owners, kinds or tablets match “${search.trim()}”.`,
+      }
+    : emptyMessage(tab)
 
   return (
     <div className="page">
@@ -461,7 +531,7 @@ export function ArrivalsScreen({
                   tab === key ? ' arrival-tab--active' : ''
                 }`}
                 key={key}
-                onClick={() => setTab(key)}
+                onClick={() => changeTab(key)}
                 role="tab"
                 type="button"
               >
@@ -470,13 +540,22 @@ export function ArrivalsScreen({
               </button>
             ))}
           </div>
-          <span className="muted">
-            {tabSubmissions.length} {tabSubmissions.length === 1 ? 'submission' : 'submissions'}
-          </span>
+          <div className="table-tools">
+            <TableSearch
+              label="Search arrivals"
+              onChange={changeSearch}
+              placeholder="Batch, owner, kind…"
+              value={search}
+            />
+            <span className="muted">
+              {filteredSubmissions.length}{' '}
+              {filteredSubmissions.length === 1 ? 'submission' : 'submissions'}
+            </span>
+          </div>
         </div>
 
         <div id="arrival-tabpanel" role="tabpanel">
-          {tabSubmissions.length === 0 ? (
+          {filteredSubmissions.length === 0 ? (
             <div className="arrival-empty">
               <Inbox size={22} aria-hidden="true" />
               <strong>{empty.title}</strong>
@@ -497,7 +576,7 @@ export function ArrivalsScreen({
                   </tr>
                 </thead>
                 <tbody>
-                  {tabSubmissions.map((submission) => (
+                  {pageSubmissions.map((submission) => (
                     <tr
                       key={submission.id}
                       onClick={() => open(submission.id)}
@@ -546,6 +625,17 @@ export function ArrivalsScreen({
               </table>
             </div>
           )}
+
+          {filteredSubmissions.length > 0 ? (
+            <TablePagination
+              itemLabel="submissions"
+              onPageChange={setPage}
+              page={currentPage}
+              pageCount={pageCount}
+              pageSize={TABLE_PAGE_SIZE}
+              total={filteredSubmissions.length}
+            />
+          ) : null}
         </div>
       </section>
 

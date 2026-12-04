@@ -1297,6 +1297,109 @@ svg {
   font-size: 10.5px;
 }
 
+/* ---------- Table search and paging ---------- */
+
+.table-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.table-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 190px;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.table-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.table-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 10.5px;
+}
+
+.table-search input::placeholder {
+  color: var(--text-faint);
+}
+
+.table-search__clear {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.table-search__clear:hover {
+  color: var(--text);
+}
+
+.table-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-soft);
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.table-pagination__buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.table-pagination__buttons button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.table-pagination__buttons button:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--surface-2);
+}
+
+.table-pagination__buttons button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.table-pagination__page {
+  min-width: 76px;
+  text-align: center;
+  font-size: 10px;
+}
+
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -1631,6 +1734,7 @@ svg {
 
 .arrival-panel__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;

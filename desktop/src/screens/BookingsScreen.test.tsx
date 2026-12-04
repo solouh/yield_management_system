@@ -55,6 +55,14 @@ function named(
   return { ...record, owner: { ...record.owner, farmName } }
 }
 
+function manyBookings(): RemoteBooking[] {
+  return Array.from({ length: 12 }, (_, index) =>
+    named(`b${index + 1}`, 'requested', `Farm ${index + 1}`, {
+      reference: `YT-${String(index + 1).padStart(4, '0')}`,
+    }),
+  )
+}
+
 function renderScreen(
   bookings: RemoteBooking[],
   role: 'admin' | 'booking' = 'admin',
@@ -121,6 +129,33 @@ describe('BookingsScreen status tabs', () => {
 
     expect(screen.getAllByText('Move Farm').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Move requested').length).toBeGreaterThan(0)
+  })
+
+  it('limits the booking table to 10 rows and pages through the rest', async () => {
+    const user = userEvent.setup()
+    renderScreen(manyBookings())
+
+    expect(screen.getByText('Showing 1–10 of 12 bookings')).toBeInTheDocument()
+    expect(screen.getAllByText('Farm 1').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Farm 12')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /next page/i }))
+
+    expect(screen.getByText('Showing 11–12 of 12 bookings')).toBeInTheDocument()
+    expect(screen.getAllByText('Farm 12').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Farm 1')).not.toBeInTheDocument()
+  })
+
+  it('searches bookings and resets to the first page', async () => {
+    const user = userEvent.setup()
+    renderScreen(manyBookings())
+
+    await user.click(screen.getByRole('button', { name: /next page/i }))
+    await user.type(screen.getByLabelText('Search bookings'), 'Farm 12')
+
+    expect(screen.getByText('Showing 1–1 of 1 bookings')).toBeInTheDocument()
+    expect(screen.getAllByText('Farm 12').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Farm 2')).not.toBeInTheDocument()
   })
 })
 

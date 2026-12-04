@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { CalendarClock, Mail, MapPin, Phone, RotateCcw } from 'lucide-react'
+import { TABLE_PAGE_SIZE, TablePagination, TableSearch } from '../components/TableControls'
 import type { RemoteBooking, UserRole } from '../data/types'
 import { formatDate, toDateOnly } from '../domain/time'
 import { useNow } from '../useNow'
@@ -44,6 +45,23 @@ function statusTone(
 
 function requestLabel(request: NonNullable<RemoteBooking['changeRequest']>): string {
   return request === 'cancel' ? 'Cancel requested' : 'Move requested'
+}
+
+function bookingMatches(booking: RemoteBooking, query: string): boolean {
+  const haystack = [
+    booking.owner.farmName,
+    booking.reference,
+    booking.animalKind,
+    booking.owner.contactName,
+    booking.owner.phone,
+    booking.owner.email,
+    statusLabel(booking),
+    booking.changeRequest ? requestLabel(booking.changeRequest) : '',
+  ]
+    .join(' ')
+    .toLowerCase()
+
+  return haystack.includes(query)
 }
 
 function byBookingDate(left: RemoteBooking, right: RemoteBooking): number {
@@ -141,9 +159,19 @@ export function BookingsScreen({
   const [moveDate, setMoveDate] = useState('')
   const [moveSlot, setMoveSlot] = useState(0)
   const [localError, setLocalError] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
 
   const visible = tabBookings[tab]
-  const selected = visible.find((booking) => booking.id === selectedId) ?? visible[0] ?? null
+  const searchTerm = search.trim().toLowerCase()
+  const filtered = searchTerm
+    ? visible.filter((booking) => bookingMatches(booking, searchTerm))
+    : visible
+  const pageCount = Math.max(1, Math.ceil(filtered.length / TABLE_PAGE_SIZE))
+  const currentPage = Math.min(page, pageCount)
+  const pageStart = (currentPage - 1) * TABLE_PAGE_SIZE
+  const pageBookings = filtered.slice(pageStart, pageStart + TABLE_PAGE_SIZE)
+  const selected = filtered.find((booking) => booking.id === selectedId) ?? filtered[0] ?? null
   const activeCount = waiting.length + confirmed.length
   const isAdmin = role === 'admin'
   const now = useNow(60_000)
@@ -166,12 +194,36 @@ export function BookingsScreen({
 
   function changeTab(next: BookingTab) {
     setTab(next)
+    setPage(1)
     setLocalError(null)
-    const list = tabBookings[next]
+    const term = search.trim().toLowerCase()
+    const list = term
+      ? tabBookings[next].filter((booking) => bookingMatches(booking, term))
+      : tabBookings[next]
     if (list[0]) {
       choose(list[0])
     } else {
       setSelectedId('')
+    }
+  }
+
+  function changeSearch(next: string) {
+    setSearch(next)
+    setPage(1)
+    const term = next.trim().toLowerCase()
+    const list = term ? visible.filter((booking) => bookingMatches(booking, term)) : visible
+    if (list.length === 0) {
+      setSelectedId('')
+    } else if (!list.some((booking) => booking.id === selectedId)) {
+      choose(list[0])
+    }
+  }
+
+  function changePage(next: number) {
+    setPage(next)
+    const first = filtered[(next - 1) * TABLE_PAGE_SIZE]
+    if (first) {
+      choose(first)
     }
   }
 
@@ -297,14 +349,26 @@ export function BookingsScreen({
                   </button>
                 ))}
               </div>
-              <span className="muted">
-                {visible.length} {visible.length === 1 ? 'booking' : 'bookings'}
-              </span>
+              <div className="table-tools">
+                <TableSearch
+                  label="Search bookings"
+                  onChange={changeSearch}
+                  placeholder="Farm, reference, kind…"
+                  value={search}
+                />
+                <span className="muted">
+                  {filtered.length} {filtered.length === 1 ? 'booking' : 'bookings'}
+                </span>
+              </div>
             </div>
 
             <div id="bookings-tabpanel" role="tabpanel">
-              {visible.length === 0 ? (
-                <p className="muted bookings-empty-note">{emptyMessage(tab)}</p>
+              {filtered.length === 0 ? (
+                <p className="muted bookings-empty-note">
+                  {searchTerm
+                    ? `No farms, references or contacts match “${search.trim()}”.`
+                    : emptyMessage(tab)}
+                </p>
               ) : (
                 <div className="table-wrap">
                   <table className="data-table bookings-table">
@@ -319,7 +383,7 @@ export function BookingsScreen({
                       </tr>
                     </thead>
                     <tbody>
-                      {visible.map((booking) => {
+                      {pageBookings.map((booking) => {
                         const actionLabel =
                           booking.changeRequest || booking.status === 'requested'
                             ? 'Review'
@@ -381,6 +445,17 @@ export function BookingsScreen({
                   </table>
                 </div>
               )}
+
+              {filtered.length > 0 ? (
+                <TablePagination
+                  itemLabel="bookings"
+                  onPageChange={changePage}
+                  page={currentPage}
+                  pageCount={pageCount}
+                  pageSize={TABLE_PAGE_SIZE}
+                  total={filtered.length}
+                />
+              ) : null}
             </div>
           </section>
 
