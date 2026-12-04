@@ -3249,7 +3249,7 @@ svg {
 
 .bookings-table th:first-child,
 .bookings-table td:first-child {
-  padding-left: 2px;
+  padding-left: 10px;
 }
 
 .bookings-table tbody tr {
@@ -3263,7 +3263,11 @@ svg {
 
 .bookings-table tbody tr.bookings-table__row--active {
   background: var(--accent-soft);
-  box-shadow: inset 3px 0 0 var(--accent-strong);
+}
+
+.bookings-table tbody tr.bookings-table__row--active td:first-child {
+  border-left: 3px solid var(--accent-strong);
+  padding-left: 7px;
 }
 
 .bookings-table tbody tr.bookings-table__row--active:hover {
