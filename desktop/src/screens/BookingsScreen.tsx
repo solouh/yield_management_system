@@ -329,7 +329,20 @@ export function BookingsScreen({
           </p>
         </section>
       ) : (
-        <div className="bookings-layout">
+        <>
+          <div className="table-toolbar">
+            <TableSearch
+              label="Search bookings"
+              onChange={changeSearch}
+              placeholder="Farm, reference, kind…"
+              value={search}
+            />
+            <span className="muted">
+              {filtered.length} {filtered.length === 1 ? 'booking' : 'bookings'}
+            </span>
+          </div>
+
+          <div className="bookings-layout">
           <section className="panel bookings-table-panel">
             <div className="bookings-panel__head">
               <div className="bookings-tabs" role="tablist" aria-label="Booking status">
@@ -348,17 +361,6 @@ export function BookingsScreen({
                     {TAB_LABELS[key]} <b>{tabBookings[key].length}</b>
                   </button>
                 ))}
-              </div>
-              <div className="table-tools">
-                <TableSearch
-                  label="Search bookings"
-                  onChange={changeSearch}
-                  placeholder="Farm, reference, kind…"
-                  value={search}
-                />
-                <span className="muted">
-                  {filtered.length} {filtered.length === 1 ? 'booking' : 'bookings'}
-                </span>
               </div>
             </div>
 
@@ -688,6 +690,7 @@ export function BookingsScreen({
             </section>
           )}
         </div>
+        </>
       )}
     </div>
   )

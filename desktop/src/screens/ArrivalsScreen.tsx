@@ -521,6 +521,19 @@ export function ArrivalsScreen({
         </span>
       </section>
 
+      <div className="table-toolbar">
+        <TableSearch
+          label="Search arrivals"
+          onChange={changeSearch}
+          placeholder="Batch, owner, kind…"
+          value={search}
+        />
+        <span className="muted">
+          {filteredSubmissions.length}{' '}
+          {filteredSubmissions.length === 1 ? 'submission' : 'submissions'}
+        </span>
+      </div>
+
       <section className="panel arrival-panel">
         <div className="arrival-panel__head">
           <div className="arrival-tabs" role="tablist" aria-label="Arrival status">
@@ -539,18 +552,6 @@ export function ArrivalsScreen({
                 {TAB_LABELS[key]} <b>{counts[key]}</b>
               </button>
             ))}
-          </div>
-          <div className="table-tools">
-            <TableSearch
-              label="Search arrivals"
-              onChange={changeSearch}
-              placeholder="Batch, owner, kind…"
-              value={search}
-            />
-            <span className="muted">
-              {filteredSubmissions.length}{' '}
-              {filteredSubmissions.length === 1 ? 'submission' : 'submissions'}
-            </span>
           </div>
         </div>
 
