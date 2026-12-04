@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { CalendarClock, Mail, MapPin, Phone, RotateCcw } from 'lucide-react'
 import { TABLE_PAGE_SIZE, TablePagination, TableSearch } from '../components/TableControls'
 import type { RemoteBooking, UserRole } from '../data/types'
-import { formatDate, toDateOnly } from '../domain/time'
+import { formatDate, formatDateTime, toDateOnly } from '../domain/time'
 import { useNow } from '../useNow'
 
 const SLOT_LABELS = ['06:00 – 13:00', '13:00 – 20:00']
@@ -519,6 +519,19 @@ export function BookingsScreen({
                   </span>
                 ) : null}
               </div>
+
+              {selected.confirmedBy ? (
+                <p className="booking-attribution">
+                  Confirmed by <strong>{selected.confirmedBy}</strong>
+                  {selected.confirmedAt ? ` · ${formatDateTime(selected.confirmedAt)}` : ''}
+                </p>
+              ) : null}
+              {selected.cancelledBy ? (
+                <p className="booking-attribution">
+                  Cancelled by <strong>{selected.cancelledBy}</strong>
+                  {selected.cancelledAt ? ` · ${formatDateTime(selected.cancelledAt)}` : ''}
+                </p>
+              ) : null}
 
               {selected.notes ? <p className="muted">Owner note: {selected.notes}</p> : null}
               {selected.changeRequest ? (

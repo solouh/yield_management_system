@@ -202,9 +202,11 @@ export interface RemoteBooking {
   notes: string | null
   status: 'requested' | 'confirmed' | 'declined' | 'cancelled' | 'completed'
   callNote: string | null
+  confirmedBy: string | null
   confirmedAt: string | null
   declineNote: string | null
   cancelNote: string | null
+  cancelledBy: string | null
   cancelledAt: string | null
   changeRequest: 'cancel' | 'move' | null
   changeNote: string | null
@@ -327,11 +329,24 @@ export interface UpdateUserInput {
 export interface AuditRow {
   id: number
   username: string | null
+  displayName: string | null
   action: string
   entityType: string | null
   entityId: string | null
   detailsJson: string | null
   createdAt: string
+}
+
+export interface AuditSearchInput {
+  search: string | null
+  entityType: string | null
+  limit: number
+  offset: number
+}
+
+export interface AuditPage {
+  rows: AuditRow[]
+  total: number
 }
 
 export type { BatchStatus, InspectionStatus, StageRecord, StorageType, WeightUnit }

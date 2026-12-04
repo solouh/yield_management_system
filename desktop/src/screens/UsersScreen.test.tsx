@@ -35,6 +35,7 @@ const audit: AuditRow[] = [
   {
     id: 1,
     username: 'admin',
+    displayName: 'Demo Admin',
     action: 'auth.login',
     entityType: 'user',
     entityId: '1',

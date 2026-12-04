@@ -4,6 +4,7 @@ import {
   CalendarCheck,
   ChevronDown,
   Database,
+  History,
   Inbox,
   LayoutDashboard,
   Layers3,
@@ -32,6 +33,7 @@ const NAV_ITEMS = [
   { to: '/arrivals', label: 'Arrivals', icon: Inbox, end: false, roles: ['admin', 'supervisor', 'booking'] as const },
   { to: '/owners', label: 'Owners', icon: Users, end: false, roles: ['admin', 'supervisor'] as const },
   { to: '/analytics', label: 'Analytics', icon: BarChart3, end: false, roles: ['admin', 'supervisor'] as const },
+  { to: '/activity', label: 'Activity', icon: History, end: false, roles: ['admin'] as const },
 ]
 
 const ROLE_LABEL: Record<SessionUser['role'], string> = {

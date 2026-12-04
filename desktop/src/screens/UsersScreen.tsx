@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { KeyRound, ShieldCheck, UserPlus, UserRound, X } from 'lucide-react'
 import { PageHeader } from '../components/PageHeader'
 import type { AuditRow, NewUserInput, UpdateUserInput, UserRow, UserRole } from '../data/types'
+import { auditLabel } from '../domain/audit'
 import { relativeTime } from '../domain/time'
 
 const ROLE_LABEL: Record<UserRole, string> = {
@@ -250,14 +251,6 @@ function SecretDialog({
   )
 }
 
-function auditLabel(action: string): string {
-  return action
-    .replace('auth.', '')
-    .replace('user.', '')
-    .replaceAll('_', ' ')
-    .replace(/^\w/, (character) => character.toUpperCase())
-}
-
 export function UsersScreen({
   users,
   audit,
@@ -380,7 +373,8 @@ export function UsersScreen({
                 <span className="audit-copy">
                   <strong>{auditLabel(entry.action)}</strong>
                   <span className="muted">
-                    {entry.username ?? 'Unknown account'} · {relativeTime(entry.createdAt, now)}
+                    {entry.displayName ?? entry.username ?? 'Unknown account'} ·{' '}
+                    {relativeTime(entry.createdAt, now)}
                   </span>
                 </span>
               </li>

@@ -9,14 +9,26 @@ use std::path::PathBuf;
 use std::process::Command;
 
 use auth::{
-    AuditRow, AuthState, AuthStatus, LoginInput, NewUserInput, SetupAdminInput, UpdateUserInput,
-    UserRow,
+    AuditPage, AuditRow, AuditSearchInput, AuthState, AuthStatus, LoginInput, NewUserInput,
+    SessionUser, SetupAdminInput, UpdateUserInput, UserRow,
 };
 use db::{
     AnalyticsData, BatchDetailData, BatchOverview, DashboardData, EmployeeSubmissionRow,
     IngestSubmission, NewBatchInput, OptionRow, OwnerAnimalInput,
 };
 use tauri::State;
+
+fn log_activity(
+    user: &SessionUser,
+    action: &str,
+    entity_type: &str,
+    entity_id: &str,
+    details: serde_json::Value,
+) {
+    if let Err(error) = auth::record_activity(user, action, entity_type, entity_id, Some(details)) {
+        eprintln!("Could not record activity: {error}");
+    }
+}
 
 #[tauri::command]
 fn auth_status(state: State<'_, AuthState>) -> Result<AuthStatus, String> {
@@ -76,6 +88,14 @@ fn reset_user_secret(
 #[tauri::command]
 fn list_audit(state: State<'_, AuthState>, limit: i64) -> Result<Vec<AuditRow>, String> {
     auth::list_audit(&state, limit)
+}
+
+#[tauri::command]
+fn search_audit(
+    state: State<'_, AuthState>,
+    input: AuditSearchInput,
+) -> Result<AuditPage, String> {
+    auth::search_audit(&state, input)
 }
 
 #[tauri::command]
@@ -226,8 +246,20 @@ fn approve_submission(
     state: State<'_, AuthState>,
     id: String,
 ) -> Result<EmployeeSubmissionRow, String> {
-    state.require_booking_officer()?;
-    db::apply_submission(id)
+    let user = state.require_booking_officer()?;
+    let row = db::apply_submission(id.clone())?;
+    log_activity(
+        &user,
+        "arrival.approved",
+        "arrival",
+        &id,
+        serde_json::json!({
+            "batchNumber": row.batch_number.clone(),
+            "ownerName": row.owner_name.clone(),
+            "headCount": row.head_count
+        }),
+    );
+    Ok(row)
 }
 
 #[tauri::command]
@@ -236,8 +268,16 @@ fn reject_submission(
     id: String,
     note: Option<String>,
 ) -> Result<EmployeeSubmissionRow, String> {
-    state.require_booking_officer()?;
-    db::reject_submission(id, note)
+    let user = state.require_booking_officer()?;
+    let row = db::reject_submission(id.clone(), note.clone())?;
+    log_activity(
+        &user,
+        "arrival.rejected",
+        "arrival",
+        &id,
+        serde_json::json!({ "batchNumber": row.batch_number.clone(), "note": note }),
+    );
+    Ok(row)
 }
 
 #[tauri::command]
@@ -279,8 +319,20 @@ fn apply_cloud_submission(
     state: State<'_, AuthState>,
     id: String,
 ) -> Result<supabase::CloudApplyResult, String> {
-    state.require_batch_access()?;
-    supabase::apply_submission(&id)
+    let user = state.require_batch_access()?;
+    let result = supabase::apply_submission(&id)?;
+    log_activity(
+        &user,
+        "arrival.cloud_applied",
+        "arrival",
+        &id,
+        serde_json::json!({
+            "batchNumber": result.batch_number,
+            "headCount": result.head_count,
+            "totalWeightKg": result.total_weight_kg
+        }),
+    );
+    Ok(result)
 }
 
 #[tauri::command]
@@ -296,7 +348,18 @@ fn confirm_booking(
     call_note: String,
 ) -> Result<supabase::BookingConfirmResult, String> {
     let user = state.require_bookings()?;
-    supabase::confirm_booking(&id, &call_note, &user.display_name)
+    let result = supabase::confirm_booking(&id, &call_note, &user.display_name)?;
+    log_activity(
+        &user,
+        "booking.confirmed",
+        "booking",
+        &id,
+        serde_json::json!({
+            "batchNumber": result.batch_number.clone(),
+            "callNote": call_note
+        }),
+    );
+    Ok(result)
 }
 
 #[tauri::command]
@@ -305,8 +368,16 @@ fn decline_booking(
     id: String,
     note: String,
 ) -> Result<(), String> {
-    state.require_bookings()?;
-    supabase::decline_booking(&id, &note)
+    let user = state.require_bookings()?;
+    supabase::decline_booking(&id, &note)?;
+    log_activity(
+        &user,
+        "booking.declined",
+        "booking",
+        &id,
+        serde_json::json!({ "note": note }),
+    );
+    Ok(())
 }
 
 #[tauri::command]
@@ -316,13 +387,29 @@ fn cancel_booking(
     note: String,
 ) -> Result<(), String> {
     let user = state.require_admin()?;
-    supabase::cancel_booking(&id, &user.display_name, &note)
+    supabase::cancel_booking(&id, &user.display_name, &note)?;
+    log_activity(
+        &user,
+        "booking.cancelled",
+        "booking",
+        &id,
+        serde_json::json!({ "note": note }),
+    );
+    Ok(())
 }
 
 #[tauri::command]
 fn restore_booking(state: State<'_, AuthState>, id: String) -> Result<(), String> {
-    state.require_admin()?;
-    supabase::restore_booking(&id)
+    let user = state.require_admin()?;
+    supabase::restore_booking(&id)?;
+    log_activity(
+        &user,
+        "booking.restored",
+        "booking",
+        &id,
+        serde_json::json!({}),
+    );
+    Ok(())
 }
 
 #[tauri::command]
@@ -332,14 +419,30 @@ fn move_booking(
     booking_date: String,
     slot: i64,
 ) -> Result<(), String> {
-    state.require_bookings()?;
-    supabase::move_booking(&id, &booking_date, slot)
+    let user = state.require_bookings()?;
+    supabase::move_booking(&id, &booking_date, slot)?;
+    log_activity(
+        &user,
+        "booking.moved",
+        "booking",
+        &id,
+        serde_json::json!({ "bookingDate": booking_date, "slot": slot }),
+    );
+    Ok(())
 }
 
 #[tauri::command]
 fn dismiss_booking_request(state: State<'_, AuthState>, id: String) -> Result<(), String> {
-    state.require_bookings()?;
-    supabase::dismiss_booking_request(&id)
+    let user = state.require_bookings()?;
+    supabase::dismiss_booking_request(&id)?;
+    log_activity(
+        &user,
+        "booking.request_dismissed",
+        "booking",
+        &id,
+        serde_json::json!({}),
+    );
+    Ok(())
 }
 
 #[tauri::command]
@@ -375,6 +478,7 @@ pub fn run() {
             update_user,
             reset_user_secret,
             list_audit,
+            search_audit,
             load_dashboard,
             load_analytics,
             list_batches,

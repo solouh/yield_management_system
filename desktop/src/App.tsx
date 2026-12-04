@@ -11,6 +11,7 @@ import { BookingsPage } from './pages/BookingsPage'
 import { AnalyticsPage } from './pages/AnalyticsPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { ArrivalsPage } from './pages/ArrivalsPage'
+import { ActivityPage } from './pages/ActivityPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { UsersPage } from './pages/UsersPage'
 import { AdminSetupScreen } from './screens/AdminSetupScreen'
@@ -175,6 +176,7 @@ export default function App() {
           path="/analytics"
         />
         <Route element={isAdmin ? <UsersPage /> : <RestrictedScreen />} path="/users" />
+        <Route element={isAdmin ? <ActivityPage /> : <RestrictedScreen />} path="/activity" />
         <Route element={isAdmin ? <SettingsPage /> : <RestrictedScreen />} path="/settings" />
         <Route
           element={

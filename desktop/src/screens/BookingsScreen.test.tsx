@@ -21,9 +21,11 @@ function booking(
     notes: null,
     status,
     callNote: null,
+    confirmedBy: null,
     confirmedAt: null,
     declineNote: null,
     cancelNote: status === 'cancelled' ? 'Owner cancelled by phone' : null,
+    cancelledBy: null,
     cancelledAt: status === 'cancelled' ? '2026-12-02T08:00:00Z' : null,
     changeRequest: null,
     changeNote: null,
@@ -156,6 +158,21 @@ describe('BookingsScreen status tabs', () => {
     expect(screen.getByText('Showing 1–1 of 1 bookings')).toBeInTheDocument()
     expect(screen.getAllByText('Farm 12').length).toBeGreaterThan(0)
     expect(screen.queryByText('Farm 2')).not.toBeInTheDocument()
+  })
+
+  it('shows who confirmed the booking', async () => {
+    const user = userEvent.setup()
+    renderScreen([
+      named('confirmed', 'confirmed', 'Green Valley Farm', {
+        confirmedBy: 'Maria Santos',
+        confirmedAt: '2026-12-02T09:00:00',
+      }),
+    ])
+
+    await user.click(screen.getByRole('tab', { name: /confirmed/i }))
+
+    expect(screen.getByText(/confirmed by/i)).toBeInTheDocument()
+    expect(screen.getByText('Maria Santos')).toBeInTheDocument()
   })
 })
 

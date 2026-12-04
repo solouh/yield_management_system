@@ -50,11 +50,28 @@ pub struct UserRow {
 pub struct AuditRow {
     pub id: i64,
     pub username: Option<String>,
+    pub display_name: Option<String>,
     pub action: String,
     pub entity_type: Option<String>,
     pub entity_id: Option<String>,
     pub details_json: Option<String>,
     pub created_at: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuditSearchInput {
+    pub search: Option<String>,
+    pub entity_type: Option<String>,
+    pub limit: i64,
+    pub offset: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuditPage {
+    pub rows: Vec<AuditRow>,
+    pub total: i64,
 }
 
 #[derive(Serialize)]
@@ -635,30 +652,89 @@ pub fn reset_user_secret(state: &AuthState, id: i64, secret: String) -> Result<U
     get_user_row(&connection, id)
 }
 
-pub fn list_audit(state: &AuthState, limit: i64) -> Result<Vec<AuditRow>, String> {
-    state.require_admin()?;
+fn map_audit_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<AuditRow> {
+    Ok(AuditRow {
+        id: row.get(0)?,
+        username: row.get(1)?,
+        display_name: row.get(2)?,
+        action: row.get(3)?,
+        entity_type: row.get(4)?,
+        entity_id: row.get(5)?,
+        details_json: row.get(6)?,
+        created_at: row.get(7)?,
+    })
+}
+
+pub fn record_activity(
+    user: &SessionUser,
+    action: &str,
+    entity_type: &str,
+    entity_id: &str,
+    details: Option<serde_json::Value>,
+) -> Result<(), String> {
     let connection = db::open()?;
-    let mut statement = connection
-        .prepare(
-            "SELECT Id, Username, Action, EntityType, EntityId, DetailsJson, CreatedAt
-             FROM AuditLog ORDER BY Id DESC LIMIT ?1",
+    audit(
+        &connection,
+        Some(user),
+        None,
+        Some(action),
+        Some(entity_type),
+        Some(entity_id),
+        details,
+    )
+}
+
+pub fn search_audit(state: &AuthState, input: AuditSearchInput) -> Result<AuditPage, String> {
+    state.require_admin()?;
+    let search = input.search.unwrap_or_default().trim().to_string();
+    let entity = input.entity_type.unwrap_or_default().trim().to_string();
+    let pattern = format!("%{search}%");
+    let limit = input.limit.clamp(1, 500);
+    let offset = input.offset.max(0);
+    let connection = db::open()?;
+    let filter = "WHERE (?1 = '' OR a.Username LIKE ?2 OR u.DisplayName LIKE ?2 OR a.Action LIKE ?2 OR a.EntityType LIKE ?2 OR a.EntityId LIKE ?2 OR a.DetailsJson LIKE ?2)
+        AND (?3 = '' OR a.EntityType = ?3)";
+
+    let total: i64 = connection
+        .query_row(
+            &format!(
+                "SELECT COUNT(*) FROM AuditLog a LEFT JOIN Users u ON u.Id = a.UserId {filter}"
+            ),
+            params![search, pattern, entity],
+            |row| row.get(0),
         )
+        .map_err(|error| format!("Could not count the activity log: {error}"))?;
+
+    let mut statement = connection
+        .prepare(&format!(
+            "SELECT a.Id, a.Username, COALESCE(u.DisplayName, a.Username),
+                    a.Action, a.EntityType, a.EntityId, a.DetailsJson, a.CreatedAt
+             FROM AuditLog a LEFT JOIN Users u ON u.Id = a.UserId
+             {filter}
+             ORDER BY a.Id DESC LIMIT ?4 OFFSET ?5"
+        ))
         .map_err(|error| format!("Could not prepare the activity log: {error}"))?;
     let rows = statement
-        .query_map(params![limit.clamp(1, 500)], |row| {
-            Ok(AuditRow {
-                id: row.get(0)?,
-                username: row.get(1)?,
-                action: row.get(2)?,
-                entity_type: row.get(3)?,
-                entity_id: row.get(4)?,
-                details_json: row.get(5)?,
-                created_at: row.get(6)?,
-            })
-        })
+        .query_map(params![search, pattern, entity, limit, offset], map_audit_row)
         .map_err(|error| format!("Could not read the activity log: {error}"))?;
-    rows.collect::<Result<Vec<_>, _>>()
-        .map_err(|error| format!("Could not map the activity log: {error}"))
+    let rows = rows
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| format!("Could not map the activity log: {error}"))?;
+
+    Ok(AuditPage { rows, total })
+}
+
+pub fn list_audit(state: &AuthState, limit: i64) -> Result<Vec<AuditRow>, String> {
+    Ok(search_audit(
+        state,
+        AuditSearchInput {
+            search: None,
+            entity_type: None,
+            limit,
+            offset: 0,
+        },
+    )?
+    .rows)
 }
 
 pub fn tablet_accounts() -> Result<Vec<TabletAccount>, String> {

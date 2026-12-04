@@ -2,7 +2,9 @@ import { invoke } from '@tauri-apps/api/core'
 import { createDemoBatchDetail, createDemoBatches, createDemoDashboard, createDemoSubmissions } from './demo'
 import type {
   AnalyticsData,
+  AuditPage,
   AuditRow,
+  AuditSearchInput,
   AuthStatus,
   BatchDetailData,
   BatchOverview,
@@ -40,6 +42,7 @@ export interface DesktopRepository {
   updateUser(input: UpdateUserInput): Promise<UserRow>
   resetUserSecret(id: number, secret: string): Promise<UserRow>
   listAudit(limit: number): Promise<AuditRow[]>
+  searchAudit(input: AuditSearchInput): Promise<AuditPage>
   getDashboard(): Promise<DashboardData>
   loadAnalytics(): Promise<AnalyticsData>
   listBatches(): Promise<BatchOverview[]>
@@ -164,11 +167,32 @@ let demoAudit: AuditRow[] = [
   {
     id: 1,
     username: 'admin',
+    displayName: 'Demo Admin',
     action: 'auth.login',
     entityType: 'user',
     entityId: '1',
     detailsJson: null,
     createdAt: new Date().toISOString(),
+  },
+  {
+    id: 2,
+    username: 'maria',
+    displayName: 'Maria Santos',
+    action: 'booking.confirmed',
+    entityType: 'booking',
+    entityId: 'demo-booking-1',
+    detailsJson: '{"batchNumber":"B-2026-0011","callNote":"Confirmed 12 head."}',
+    createdAt: new Date(Date.now() - 1000 * 60 * 24).toISOString(),
+  },
+  {
+    id: 3,
+    username: 'jose',
+    displayName: 'Jose Cruz',
+    action: 'batch.stage_completed',
+    entityType: 'batch',
+    entityId: '8',
+    detailsJson: '{"stage":6,"stageLabel":"Hanging","role":"floor"}',
+    createdAt: new Date(Date.now() - 1000 * 60 * 58).toISOString(),
   },
 ]
 
@@ -244,6 +268,30 @@ const demoRepository: DesktopRepository = {
   },
   async listAudit() {
     return [...demoAudit]
+  },
+  async searchAudit(input) {
+    const search = (input.search ?? '').trim().toLowerCase()
+    const entity = input.entityType ?? ''
+    const filtered = demoAudit.filter((entry) => {
+      const matchesSearch =
+        !search ||
+        [
+          entry.username,
+          entry.displayName,
+          entry.action,
+          entry.entityType,
+          entry.entityId,
+          entry.detailsJson,
+        ]
+          .join(' ')
+          .toLowerCase()
+          .includes(search)
+      const matchesEntity = !entity || entry.entityType === entity
+      return matchesSearch && matchesEntity
+    })
+    const offset = Math.max(0, input.offset)
+    const limit = Math.max(1, input.limit)
+    return { rows: filtered.slice(offset, offset + limit), total: filtered.length }
   },
   async getDashboard() {
     const dashboard = createDemoDashboard(new Date())
@@ -481,6 +529,9 @@ const tauriRepository: DesktopRepository = {
   },
   async listAudit(limit: number) {
     return invoke<AuditRow[]>('list_audit', { limit })
+  },
+  async searchAudit(input: AuditSearchInput) {
+    return invoke<AuditPage>('search_audit', { input })
   },
   async getDashboard() {
     return invoke<DashboardData>('load_dashboard')

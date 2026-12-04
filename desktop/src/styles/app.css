@@ -2910,6 +2910,92 @@ svg {
   font-size: 10px;
 }
 
+.activity-filters {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.activity-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.activity-filter select {
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  outline: none;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 10.5px;
+}
+
+.activity-filter select:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.activity-panel {
+  gap: 12px;
+  padding: 16px;
+}
+
+.activity-table {
+  font-size: 11px;
+}
+
+.activity-table th {
+  padding: 9px 8px;
+}
+
+.activity-table td {
+  padding: 10px 8px;
+}
+
+.activity-table td:first-child {
+  white-space: nowrap;
+}
+
+.activity-user {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.activity-sub {
+  display: block;
+  margin-top: 1px;
+  color: var(--text-muted);
+  font-size: 9px;
+}
+
+.activity-record {
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-details {
+  max-width: 360px;
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-updating {
+  color: var(--text-faint);
+  font-size: 9.5px;
+  text-align: right;
+}
+
 .auth-page {
   display: grid;
   min-height: 100vh;
@@ -3192,6 +3278,16 @@ svg {
 
 .booking-owner-card svg {
   flex: none;
+}
+
+.booking-attribution {
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+
+.booking-attribution strong {
+  color: var(--text);
+  font-weight: 700;
 }
 
 .booking-admin-facts {
