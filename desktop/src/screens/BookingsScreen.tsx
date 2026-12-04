@@ -1,14 +1,23 @@
 import { useState } from 'react'
-import { Archive, CalendarClock, Mail, MapPin, Phone, RotateCcw } from 'lucide-react'
+import { CalendarClock, Mail, MapPin, Phone, RotateCcw } from 'lucide-react'
 import type { RemoteBooking, UserRole } from '../data/types'
 import { formatDate, toDateOnly } from '../domain/time'
 import { useNow } from '../useNow'
 
 const SLOT_LABELS = ['06:00 – 13:00', '13:00 – 20:00']
 
+type BookingTab = 'waiting' | 'confirmed' | 'requests' | 'archive'
+
+const TABS: BookingTab[] = ['waiting', 'confirmed', 'requests', 'archive']
+
+const TAB_LABELS: Record<BookingTab, string> = {
+  waiting: 'Waiting for call',
+  confirmed: 'Confirmed',
+  requests: 'Requests',
+  archive: 'Archive',
+}
+
 function statusLabel(booking: RemoteBooking): string {
-  if (booking.changeRequest === 'cancel') return 'Cancel request'
-  if (booking.changeRequest === 'move') return 'Move request'
   switch (booking.status) {
     case 'requested':
       return 'Waiting for call'
@@ -23,12 +32,51 @@ function statusLabel(booking: RemoteBooking): string {
   }
 }
 
-function statusTone(booking: RemoteBooking): string {
-  if (booking.changeRequest) return 'warning'
-  if (booking.status === 'confirmed') return 'success'
-  if (booking.status === 'requested') return 'accent'
-  if (booking.status === 'declined' || booking.status === 'cancelled') return 'danger'
-  return 'neutral'
+function statusTone(
+  status: RemoteBooking['status'],
+): 'waiting' | 'confirmed' | 'cancelled' | 'declined' | 'completed' {
+  if (status === 'requested') return 'waiting'
+  if (status === 'confirmed') return 'confirmed'
+  if (status === 'cancelled') return 'cancelled'
+  if (status === 'declined') return 'declined'
+  return 'completed'
+}
+
+function requestLabel(request: NonNullable<RemoteBooking['changeRequest']>): string {
+  return request === 'cancel' ? 'Cancel requested' : 'Move requested'
+}
+
+function byBookingDate(left: RemoteBooking, right: RemoteBooking): number {
+  return left.bookingDate.localeCompare(right.bookingDate) || left.slot - right.slot
+}
+
+function emptyMessage(tab: BookingTab): string {
+  if (tab === 'waiting') return 'No bookings waiting for a call.'
+  if (tab === 'confirmed') return 'No confirmed bookings.'
+  if (tab === 'requests') return 'No move or cancel requests.'
+  return 'The archive is empty.'
+}
+
+function BookingStatusBadge({ booking }: { booking: RemoteBooking }) {
+  return (
+    <span className={`booking-status booking-status--${statusTone(booking.status)}`}>
+      <span className="booking-status__dot" aria-hidden="true" />
+      {statusLabel(booking)}
+    </span>
+  )
+}
+
+function BookingRequestBadge({
+  request,
+}: {
+  request: NonNullable<RemoteBooking['changeRequest']>
+}) {
+  return (
+    <span className={`booking-request booking-request--${request}`}>
+      <span className="booking-request__dot" aria-hidden="true" />
+      {requestLabel(request)}
+    </span>
+  )
 }
 
 export function BookingsScreen({
@@ -54,9 +102,19 @@ export function BookingsScreen({
   onDismiss: (id: string) => Promise<void>
   onRestore: (id: string) => Promise<void>
 }) {
-  const active = bookings.filter(
-    (booking) => booking.status === 'requested' || booking.status === 'confirmed',
-  )
+  const waiting = bookings
+    .filter((booking) => booking.status === 'requested')
+    .sort(byBookingDate)
+  const confirmed = bookings
+    .filter((booking) => booking.status === 'confirmed')
+    .sort(byBookingDate)
+  const requests = bookings
+    .filter(
+      (booking) =>
+        (booking.status === 'requested' || booking.status === 'confirmed') &&
+        booking.changeRequest !== null,
+    )
+    .sort(byBookingDate)
   const archived = bookings
     .filter(
       (booking) =>
@@ -65,8 +123,18 @@ export function BookingsScreen({
         booking.status === 'completed',
     )
     .sort((left, right) => right.bookingDate.localeCompare(left.bookingDate))
-  const [view, setView] = useState<'active' | 'archive'>('active')
-  const [selectedId, setSelectedId] = useState(active[0]?.id ?? bookings[0]?.id ?? '')
+
+  const tabBookings: Record<BookingTab, RemoteBooking[]> = {
+    waiting,
+    confirmed,
+    requests,
+    archive: archived,
+  }
+
+  const [tab, setTab] = useState<BookingTab>('waiting')
+  const [selectedId, setSelectedId] = useState(
+    bookings.find((booking) => booking.status === 'requested')?.id ?? bookings[0]?.id ?? '',
+  )
   const [callNote, setCallNote] = useState('')
   const [declineNote, setDeclineNote] = useState('')
   const [cancelNote, setCancelNote] = useState('')
@@ -74,8 +142,9 @@ export function BookingsScreen({
   const [moveSlot, setMoveSlot] = useState(0)
   const [localError, setLocalError] = useState<string | null>(null)
 
-  const visible = view === 'active' ? active : archived
+  const visible = tabBookings[tab]
   const selected = visible.find((booking) => booking.id === selectedId) ?? visible[0] ?? null
+  const activeCount = waiting.length + confirmed.length
   const isAdmin = role === 'admin'
   const now = useNow(60_000)
   const today = toDateOnly(now)
@@ -95,11 +164,10 @@ export function BookingsScreen({
     setLocalError(null)
   }
 
-  function toggleView() {
-    const next = view === 'active' ? 'archive' : 'active'
-    const list = next === 'active' ? active : archived
-    setView(next)
+  function changeTab(next: BookingTab) {
+    setTab(next)
     setLocalError(null)
+    const list = tabBookings[next]
     if (list[0]) {
       choose(list[0])
     } else {
@@ -118,25 +186,34 @@ export function BookingsScreen({
 
   async function confirm() {
     if (!selected) return
+    const id = selected.id
     await run(async () => {
-      await onConfirm(selected.id, callNote)
+      await onConfirm(id, callNote)
       setCallNote('')
+      setTab('confirmed')
+      setSelectedId(id)
     })
   }
 
   async function decline() {
     if (!selected) return
+    const id = selected.id
     await run(async () => {
-      await onDecline(selected.id, declineNote)
+      await onDecline(id, declineNote)
       setDeclineNote('')
+      setTab('archive')
+      setSelectedId(id)
     })
   }
 
   async function cancel() {
     if (!selected) return
+    const id = selected.id
     await run(async () => {
-      await onCancel(selected.id, cancelNote)
+      await onCancel(id, cancelNote)
       setCancelNote('')
+      setTab('archive')
+      setSelectedId(id)
     })
   }
 
@@ -159,7 +236,7 @@ export function BookingsScreen({
     const id = selected.id
     await run(async () => {
       await onRestore(id)
-      setView('active')
+      setTab('waiting')
       setSelectedId(id)
     })
   }
@@ -177,20 +254,14 @@ export function BookingsScreen({
         <div className="bookings-head__actions">
           <span className="status-pill status-pill--neutral">
             <span className="status-pill__dot" aria-hidden="true" />
-            {active.length} active
+            {activeCount} active
           </span>
-          <button
-            aria-pressed={view === 'archive'}
-            className={`button button--ghost button--small${
-              view === 'archive' ? ' button--selected' : ''
-            }`}
-            onClick={toggleView}
-            type="button"
-          >
-            <Archive size={14} aria-hidden="true" />
-            {view === 'archive' ? 'Back to active' : 'Archive'}
-            {view === 'active' && archived.length > 0 ? ` (${archived.length})` : ''}
-          </button>
+          {requests.length > 0 ? (
+            <span className="status-pill status-pill--warning">
+              <span className="status-pill__dot" aria-hidden="true" />
+              {requests.length} {requests.length === 1 ? 'request' : 'requests'}
+            </span>
+          ) : null}
         </div>
       </div>
 
@@ -206,54 +277,123 @@ export function BookingsScreen({
           </p>
         </section>
       ) : (
-        <div className="bookings-grid">
-          <section className="panel bookings-list">
-            <div className="panel__heading">
-              <h2>{view === 'active' ? 'Booking list' : 'Archived bookings'}</h2>
+        <div className="bookings-layout">
+          <section className="panel bookings-table-panel">
+            <div className="bookings-panel__head">
+              <div className="bookings-tabs" role="tablist" aria-label="Booking status">
+                {TABS.map((key) => (
+                  <button
+                    aria-selected={tab === key}
+                    className={`bookings-tab bookings-tab--${key}${
+                      tab === key ? ' bookings-tab--active' : ''
+                    }`}
+                    key={key}
+                    onClick={() => changeTab(key)}
+                    role="tab"
+                    type="button"
+                  >
+                    <span className="bookings-tab__dot" aria-hidden="true" />
+                    {TAB_LABELS[key]} <b>{tabBookings[key].length}</b>
+                  </button>
+                ))}
+              </div>
               <span className="muted">
-                {visible.length} {view === 'active' ? 'active' : 'closed'}
+                {visible.length} {visible.length === 1 ? 'booking' : 'bookings'}
               </span>
             </div>
-            <div className="booking-admin-list">
+
+            <div id="bookings-tabpanel" role="tabpanel">
               {visible.length === 0 ? (
-                <p className="muted bookings-empty-note">
-                  {view === 'active'
-                    ? 'No active bookings. Closed bookings are kept in the archive.'
-                    : 'The archive is empty.'}
-                </p>
-              ) : null}
-              {visible.map((booking) => (
-                <button
-                  className={`booking-admin-row ${
-                    selected?.id === booking.id ? 'booking-admin-row--active' : ''
-                  }`}
-                  key={booking.id}
-                  onClick={() => choose(booking)}
-                  type="button"
-                >
-                  <span className="booking-admin-row__top">
-                    <strong>{booking.owner.farmName}</strong>
-                    <span className={`booking-admin-status booking-admin-status--${statusTone(booking)}`}>
-                      {statusLabel(booking)}
-                    </span>
-                  </span>
-                  <span className="muted">
-                    {formatDate(booking.bookingDate)} · {SLOT_LABELS[booking.slot]} ·{' '}
-                    {booking.headCount} head
-                  </span>
-                  <span className="booking-admin-reference">{booking.reference}</span>
-                </button>
-              ))}
+                <p className="muted bookings-empty-note">{emptyMessage(tab)}</p>
+              ) : (
+                <div className="table-wrap">
+                  <table className="data-table bookings-table">
+                    <thead>
+                      <tr>
+                        <th>Farm</th>
+                        <th>Date &amp; slot</th>
+                        <th>Head</th>
+                        <th>Status</th>
+                        <th>Request</th>
+                        <th aria-label="Open booking" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visible.map((booking) => {
+                        const actionLabel =
+                          booking.changeRequest || booking.status === 'requested'
+                            ? 'Review'
+                            : 'View'
+                        return (
+                          <tr
+                            className={
+                              selected?.id === booking.id ? 'bookings-table__row--active' : undefined
+                            }
+                            key={booking.id}
+                            onClick={() => choose(booking)}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter' || event.key === ' ') {
+                                event.preventDefault()
+                                choose(booking)
+                              }
+                            }}
+                            tabIndex={0}
+                          >
+                            <td>
+                              <span className="bookings-farm">{booking.owner.farmName}</span>
+                              <span className="bookings-sub">{booking.reference}</span>
+                            </td>
+                            <td>
+                              <span>{formatDate(booking.bookingDate)}</span>
+                              <span className="bookings-sub">{SLOT_LABELS[booking.slot]}</span>
+                            </td>
+                            <td>
+                              <span className="bookings-head-count">{booking.headCount} head</span>
+                              <span className="bookings-sub">{booking.animalKind}</span>
+                            </td>
+                            <td>
+                              <BookingStatusBadge booking={booking} />
+                            </td>
+                            <td>
+                              {booking.changeRequest ? (
+                                <BookingRequestBadge request={booking.changeRequest} />
+                              ) : (
+                                <span className="muted">—</span>
+                              )}
+                            </td>
+                            <td>
+                              <button
+                                aria-label={`${actionLabel} ${booking.owner.farmName}`}
+                                className="bookings-row-action"
+                                onClick={(event) => {
+                                  event.stopPropagation()
+                                  choose(booking)
+                                }}
+                                type="button"
+                              >
+                                {actionLabel}
+                              </button>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </section>
 
           {selected ? (
-            <section className="panel booking-admin-detail">
-              <div className="panel__heading">
+            <section className="panel booking-admin-detail bookings-detail">
+              <div className="panel__heading bookings-detail__head">
                 <h2>{selected.owner.farmName}</h2>
-                <span className={`booking-admin-status booking-admin-status--${statusTone(selected)}`}>
-                  {statusLabel(selected)}
-                </span>
+                <div className="bookings-badges">
+                  <BookingStatusBadge booking={selected} />
+                  {selected.changeRequest ? (
+                    <BookingRequestBadge request={selected.changeRequest} />
+                  ) : null}
+                </div>
               </div>
 
               <div className="booking-owner-card">
@@ -305,7 +445,11 @@ export function BookingsScreen({
 
               {selected.notes ? <p className="muted">Owner note: {selected.notes}</p> : null}
               {selected.changeRequest ? (
-                <p className="booking-notice booking-notice--warning">
+                <p
+                  className={`booking-notice booking-notice--${
+                    selected.changeRequest === 'cancel' ? 'danger' : 'warning'
+                  }`}
+                >
                   Owner requested a {selected.changeRequest}.
                   {selected.changeNote ? ` Note: ${selected.changeNote}` : ''}
                   {selected.preferredDate
@@ -348,7 +492,7 @@ export function BookingsScreen({
                         onClick={confirm}
                         type="button"
                       >
-                        Confirm & add to queue
+                        Confirm &amp; add to queue
                       </button>
                     </div>
                   </div>
@@ -464,12 +608,8 @@ export function BookingsScreen({
               ) : null}
             </section>
           ) : (
-            <section className="panel booking-admin-detail">
-              <p className="muted">
-                {view === 'active'
-                  ? 'Select an active booking to see the owner and the confirmation call.'
-                  : 'Select an archived booking to see its details.'}
-              </p>
+            <section className="panel booking-admin-detail bookings-detail">
+              <p className="muted">Select a booking to see the owner and the available actions.</p>
             </section>
           )}
         </div>
