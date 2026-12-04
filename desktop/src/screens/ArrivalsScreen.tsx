@@ -1,22 +1,77 @@
 import { useState } from 'react'
-import { AlertTriangle, Check, HeartPulse, Inbox, Skull, X } from 'lucide-react'
+import { AlertTriangle, Check, ChevronLeft, HeartPulse, Inbox, Skull, X } from 'lucide-react'
 import { CloudInbox } from '../components/CloudInbox'
 import { PageHeader } from '../components/PageHeader'
 import type { AnimalCondition, CloudSubmission, EmployeeSubmission } from '../data/types'
-import { relativeTime } from '../domain/time'
-import { formatWeight } from '../domain/weightUnits'
+import { parseTimestamp, relativeTime, toDateOnly } from '../domain/time'
 import { WeightUnit } from '../domain/types'
+import { formatWeight } from '../domain/weightUnits'
 
-function submissionStatus(status: EmployeeSubmission['status']): string {
-  if (status === 1) return 'Applied'
-  if (status === 2) return 'Rejected'
-  return 'Pending review'
+type StatusTab = 'pending' | 'applied' | 'rejected'
+
+const STATUS_TABS: StatusTab[] = ['pending', 'applied', 'rejected']
+
+const TAB_LABELS: Record<StatusTab, string> = {
+  pending: 'Needs review',
+  applied: 'Applied',
+  rejected: 'Rejected',
 }
 
-function statusTone(status: EmployeeSubmission['status']): 'neutral' | 'accent' | 'success' | 'danger' {
-  if (status === 1) return 'success'
-  if (status === 2) return 'danger'
-  return 'accent'
+const TAB_STATUS: Record<StatusTab, EmployeeSubmission['status']> = {
+  pending: 0,
+  applied: 1,
+  rejected: 2,
+}
+
+function statusTone(status: EmployeeSubmission['status']): StatusTab {
+  if (status === 0) return 'pending'
+  if (status === 1) return 'applied'
+  return 'rejected'
+}
+
+function statusLabel(status: EmployeeSubmission['status']): string {
+  if (status === 0) return 'Pending review'
+  if (status === 1) return 'Applied'
+  return 'Rejected'
+}
+
+function submissionWeight(submission: EmployeeSubmission): number {
+  return submission.animals.reduce((total, animal) => total + animal.liveWeightKg, 0)
+}
+
+function limpingCount(submission: EmployeeSubmission): number {
+  return submission.animals.filter((animal) => animal.condition === 'limping').length
+}
+
+function statusNote(submission: EmployeeSubmission, now: Date): string {
+  if (submission.status === 0) {
+    return 'Waiting for the Booking officer to approve this arrival.'
+  }
+  if (submission.status === 1) {
+    return submission.appliedAt
+      ? `Applied to the batch · ${relativeTime(submission.appliedAt, now)}.`
+      : 'Applied to the batch.'
+  }
+  return 'This arrival was rejected.'
+}
+
+function emptyMessage(tab: StatusTab): { title: string; copy: string } {
+  if (tab === 'pending') {
+    return {
+      title: 'No arrivals waiting for review',
+      copy: 'New tablet arrivals appear here when a paired device saves them.',
+    }
+  }
+  if (tab === 'applied') {
+    return {
+      title: 'No applied arrivals yet',
+      copy: 'Approved arrivals move here once their weights are applied to a batch.',
+    }
+  }
+  return {
+    title: 'No rejected arrivals',
+    copy: 'Rejected submissions stay here for the audit trail.',
+  }
 }
 
 function ConditionMark({ condition }: { condition: AnimalCondition }) {
@@ -41,12 +96,35 @@ function ConditionMark({ condition }: { condition: AnimalCondition }) {
   )
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function StatusBadge({ status }: { status: EmployeeSubmission['status'] }) {
   return (
-    <div className="arrival-stat">
-      <span>{label}</span>
-      <strong>{value}</strong>
-    </div>
+    <span className={`arrival-status arrival-status--${statusTone(status)}`}>
+      <span className="arrival-status__dot" aria-hidden="true" />
+      {statusLabel(status)}
+    </span>
+  )
+}
+
+function SubmissionFlags({ submission }: { submission: EmployeeSubmission }) {
+  const limping = limpingCount(submission)
+
+  if (limping === 0 && submission.deadCount === 0) {
+    return (
+      <span className="arrival-flags">
+        <span className="arrival-flag arrival-flag--quiet">Healthy</span>
+      </span>
+    )
+  }
+
+  return (
+    <span className="arrival-flags">
+      {limping > 0 ? (
+        <span className="arrival-flag arrival-flag--warn">{limping} limping</span>
+      ) : null}
+      {submission.deadCount > 0 ? (
+        <span className="arrival-flag arrival-flag--danger">{submission.deadCount} dead</span>
+      ) : null}
+    </span>
   )
 }
 
@@ -73,23 +151,55 @@ export function ArrivalsScreen({
   onRefreshCloud?: () => Promise<void> | void
   onApplyCloud?: (id: string) => Promise<void> | void
 }) {
-  const pending = submissions.filter((submission) => submission.status === 0)
-  const reviewed = submissions.filter((submission) => submission.status !== 0)
-  const [selectedId, setSelectedId] = useState(pending[0]?.id ?? submissions[0]?.id ?? '')
+  const [tab, setTab] = useState<StatusTab>('pending')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [rejecting, setRejecting] = useState(false)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const selected = submissions.find((submission) => submission.id === selectedId) ?? null
-  const totalWeight = selected
-    ? selected.animals.reduce((total, animal) => total + animal.liveWeightKg, 0)
-    : 0
-  const limpingCount = selected
-    ? selected.animals.filter((animal) => animal.condition === 'limping').length
-    : 0
+  const pending = submissions.filter((submission) => submission.status === 0)
+  const applied = submissions.filter((submission) => submission.status === 1)
+  const rejected = submissions.filter((submission) => submission.status === 2)
+  const tabSubmissions = submissions.filter(
+    (submission) => submission.status === TAB_STATUS[tab],
+  )
+  const selected = selectedId
+    ? submissions.find((submission) => submission.id === selectedId) ?? null
+    : null
 
-  function choose(id: string) {
+  const totalWeight = selected ? submissionWeight(selected) : 0
+  const limping = selected ? limpingCount(selected) : 0
+  const oldestPending = pending.reduce<EmployeeSubmission | null>((oldest, submission) => {
+    if (!oldest) return submission
+    return parseTimestamp(submission.recordedAt) < parseTimestamp(oldest.recordedAt)
+      ? submission
+      : oldest
+  }, null)
+  const pendingHead = pending.reduce((total, submission) => total + submission.headCount, 0)
+  const pendingFlags = pending.reduce(
+    (total, submission) => total + submission.deadCount + limpingCount(submission),
+    0,
+  )
+  const appliedToday = applied.filter(
+    (submission) =>
+      submission.appliedAt !== null &&
+      toDateOnly(parseTimestamp(submission.appliedAt)) === toDateOnly(now),
+  ).length
+
+  const counts: Record<StatusTab, number> = {
+    pending: pending.length,
+    applied: applied.length,
+    rejected: rejected.length,
+  }
+
+  function open(id: string) {
     setSelectedId(id)
+    setRejecting(false)
+    setNote('')
+  }
+
+  function close() {
+    setSelectedId(null)
     setRejecting(false)
     setNote('')
   }
@@ -116,13 +226,328 @@ export function ArrivalsScreen({
     }
   }
 
+  if (selected) {
+    const applySummary =
+      selected.status === 0 ? (
+        <>
+          Approval applies{' '}
+          <strong>
+            {selected.headCount} head · {formatWeight(totalWeight, WeightUnit.Kilograms)}
+          </strong>
+          .
+        </>
+      ) : selected.status === 1 ? (
+        <>
+          Applied{' '}
+          <strong>
+            {selected.headCount} head · {formatWeight(totalWeight, WeightUnit.Kilograms)}
+          </strong>{' '}
+          to the batch.
+        </>
+      ) : (
+        <>No weights were applied for this rejected arrival.</>
+      )
+
+    return (
+      <div className="page">
+        <button className="back-link arrival-back" onClick={close} type="button">
+          <ChevronLeft size={14} aria-hidden="true" />
+          Back to arrivals
+        </button>
+
+        <PageHeader
+          actions={<StatusBadge status={selected.status} />}
+          description={
+            <>
+              {selected.ownerName} · {selected.kindName} · {selected.headCount} head
+              <span className="arrival-status-note">{statusNote(selected, now)}</span>
+            </>
+          }
+          eyebrow="Arrival review"
+          title={selected.batchNumber}
+        />
+
+        <section className="arrival-summary" aria-label="Arrival summary">
+          <div>
+            <span>Received</span>
+            <strong>{selected.headCount} head</strong>
+          </div>
+          <div>
+            <span>Limping</span>
+            <strong className={limping > 0 ? 'arrival-summary__warn' : undefined}>
+              {limping} flagged
+            </strong>
+          </div>
+          <div>
+            <span>Dead on arrival</span>
+            <strong className={selected.deadCount > 0 ? 'arrival-summary__danger' : undefined}>
+              {selected.deadCount} dead
+            </strong>
+          </div>
+          <div>
+            <span>Owner live weight</span>
+            <strong>{formatWeight(totalWeight, WeightUnit.Kilograms)}</strong>
+          </div>
+        </section>
+
+        <div className="arrival-detail-grid">
+          <section className="panel">
+            <div className="panel__heading">
+              <h2>Arrival record</h2>
+              <span className="muted">
+                {selected.deviceId} · {selected.recordedByName ?? 'Unattributed'} ·{' '}
+                {relativeTime(selected.recordedAt, now)}
+              </span>
+            </div>
+
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th className="numeric">#</th>
+                    <th>Tag</th>
+                    <th className="numeric">Live weight</th>
+                    <th>Condition</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selected.animals.map((animal, index) => (
+                    <tr key={`${selected.id}-${index}`}>
+                      <td className="numeric">{index + 1}</td>
+                      <td>{animal.tagNumber ?? `Auto ${String(index + 1).padStart(3, '0')}`}</td>
+                      <td className="numeric">
+                        {formatWeight(animal.liveWeightKg, WeightUnit.Kilograms)}
+                      </td>
+                      <td>
+                        <ConditionMark condition={animal.condition} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <aside className="panel arrival-decision">
+            <div className="panel__heading">
+              <h2>{selected.status === 0 ? 'Review decision' : 'Review outcome'}</h2>
+            </div>
+
+            {selected.notes ? (
+              <p className="arrival-owner-note">Owner note: {selected.notes}</p>
+            ) : (
+              <p className="muted">No owner note for this arrival.</p>
+            )}
+
+            <p className="arrival-apply">{applySummary}</p>
+
+            {selected.status === 0 ? (
+              canReview ? (
+                rejecting ? (
+                  <div className="reject-box">
+                    <label className="field">
+                      <span>Reason for rejection</span>
+                      <textarea
+                        onChange={(event) => setNote(event.target.value)}
+                        rows={3}
+                        value={note}
+                      />
+                    </label>
+                    <div className="reject-box__actions">
+                      <button
+                        className="button button--ghost"
+                        disabled={busy || note.trim() === ''}
+                        onClick={reject}
+                        type="button"
+                      >
+                        <X size={15} aria-hidden="true" />
+                        Confirm rejection
+                      </button>
+                      <button
+                        className="button button--ghost"
+                        onClick={() => {
+                          setRejecting(false)
+                          setNote('')
+                        }}
+                        type="button"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="arrival-decision-actions">
+                    <button
+                      className="button button--primary"
+                      disabled={busy}
+                      onClick={approve}
+                      type="button"
+                    >
+                      <Check size={16} aria-hidden="true" />
+                      Approve arrival
+                    </button>
+                    <button
+                      className="arrival-reject-link"
+                      disabled={busy}
+                      onClick={() => setRejecting(true)}
+                      type="button"
+                    >
+                      <X size={14} aria-hidden="true" />
+                      Reject arrival
+                    </button>
+                  </div>
+                )
+              ) : (
+                <div className="arrival-outcome">
+                  <p>The Booking officer reviews and applies pending arrivals.</p>
+                </div>
+              )
+            ) : (
+              <div className="arrival-outcome">
+                {selected.status === 1 ? (
+                  <p>The weights are now in the batch.</p>
+                ) : (
+                  <>
+                    <p>This arrival was rejected.</p>
+                    {selected.reviewNote ? <p className="muted">{selected.reviewNote}</p> : null}
+                  </>
+                )}
+              </div>
+            )}
+          </aside>
+        </div>
+      </div>
+    )
+  }
+
+  const empty = emptyMessage(tab)
+
   return (
     <div className="page">
       <PageHeader
-        description={`${pending.length} waiting · ${reviewed.length} reviewed`}
+        description={
+          pending.length > 0
+            ? `${pending.length} ${
+                pending.length === 1 ? 'arrival needs' : 'arrivals need'
+              } review${oldestPending ? ` · oldest ${relativeTime(oldestPending.recordedAt, now)}` : ''}`
+            : 'No arrivals waiting for review.'
+        }
         eyebrow="Tablet inbox"
         title="Tablet arrivals"
       />
+
+      <section className="arrival-summary-line" aria-label="Arrival summary">
+        <span>
+          <strong>{pending.length}</strong> awaiting review
+        </span>
+        <span>
+          <strong>{pendingHead}</strong> head received
+        </span>
+        <span>
+          <strong>{pendingFlags}</strong> health {pendingFlags === 1 ? 'flag' : 'flags'}
+        </span>
+        <span>
+          <strong>{appliedToday}</strong> applied today
+        </span>
+      </section>
+
+      <section className="panel arrival-panel">
+        <div className="arrival-panel__head">
+          <div className="arrival-tabs" role="tablist" aria-label="Arrival status">
+            {STATUS_TABS.map((key) => (
+              <button
+                aria-selected={tab === key}
+                className={`arrival-tab arrival-tab--${key}${
+                  tab === key ? ' arrival-tab--active' : ''
+                }`}
+                key={key}
+                onClick={() => setTab(key)}
+                role="tab"
+                type="button"
+              >
+                <span className="arrival-tab__dot" aria-hidden="true" />
+                {TAB_LABELS[key]} <b>{counts[key]}</b>
+              </button>
+            ))}
+          </div>
+          <span className="muted">
+            {tabSubmissions.length} {tabSubmissions.length === 1 ? 'submission' : 'submissions'}
+          </span>
+        </div>
+
+        <div id="arrival-tabpanel" role="tabpanel">
+          {tabSubmissions.length === 0 ? (
+            <div className="arrival-empty">
+              <Inbox size={22} aria-hidden="true" />
+              <strong>{empty.title}</strong>
+              <p className="muted">{empty.copy}</p>
+            </div>
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table arrival-table">
+                <thead>
+                  <tr>
+                    <th>Batch</th>
+                    <th>Owner</th>
+                    <th className="numeric">Head</th>
+                    <th className="numeric">Live weight</th>
+                    <th>Status</th>
+                    <th>Recorded</th>
+                    <th aria-label="Open arrival" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {tabSubmissions.map((submission) => (
+                    <tr
+                      key={submission.id}
+                      onClick={() => open(submission.id)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault()
+                          open(submission.id)
+                        }
+                      }}
+                      tabIndex={0}
+                    >
+                      <td>
+                        <span className="arrival-batch">{submission.batchNumber}</span>
+                      </td>
+                      <td>
+                        <span className="arrival-owner">{submission.ownerName}</span>
+                        <span className="arrival-sub">{submission.kindName}</span>
+                      </td>
+                      <td className="numeric">{submission.headCount}</td>
+                      <td className="numeric">
+                        {formatWeight(submissionWeight(submission), WeightUnit.Kilograms, 0)}
+                      </td>
+                      <td>
+                        <StatusBadge status={submission.status} />
+                        <SubmissionFlags submission={submission} />
+                      </td>
+                      <td>{relativeTime(submission.recordedAt, now)}</td>
+                      <td>
+                        <button
+                          aria-label={`${
+                            submission.status === 0 ? 'Review' : 'View'
+                          } ${submission.batchNumber}`}
+                          className="arrival-row-action"
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            open(submission.id)
+                          }}
+                          type="button"
+                        >
+                          {submission.status === 0 ? 'Review' : 'View'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
 
       {onRefreshCloud && onApplyCloud ? (
         <CloudInbox
@@ -134,197 +559,6 @@ export function ArrivalsScreen({
           submissions={cloudSubmissions}
         />
       ) : null}
-
-      {submissions.length === 0 ? (
-        <section className="empty-state empty-state--large">
-          <Inbox size={28} aria-hidden="true" />
-          <strong>No tablet arrivals yet</strong>
-          <p className="muted">
-            Arrival submissions appear here when a paired tablet saves them.
-          </p>
-        </section>
-      ) : (
-        <div className="arrivals-grid">
-          <section className="panel arrivals-list">
-            <div className="panel__heading">
-              <h2>Inbox</h2>
-              <span className="muted">{submissions.length} submissions</span>
-            </div>
-
-            <div className="submission-list">
-              {submissions.map((submission) => (
-                <button
-                  aria-pressed={selectedId === submission.id}
-                  className="submission-card"
-                  key={submission.id}
-                  onClick={() => choose(submission.id)}
-                  type="button"
-                >
-                  <span className="submission-card__main">
-                    <strong>{submission.batchNumber}</strong>
-                    <span className="muted">
-                      {submission.ownerName} · {submission.kindName}
-                    </span>
-                  </span>
-                  <span className="submission-card__meta">
-                    <span className={`status-pill status-pill--${statusTone(submission.status)}`}>
-                      <span className="status-pill__dot" aria-hidden="true" />
-                      {submissionStatus(submission.status)}
-                    </span>
-                    <span className="muted">{relativeTime(submission.recordedAt, now)}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          {selected ? (
-            <section className="panel arrival-review">
-              <div className="arrival-review__header">
-                <div>
-                  <p className="eyebrow">Arrival submission</p>
-                  <h2>{selected.batchNumber}</h2>
-                  <p className="muted">
-                    {selected.ownerName} · {selected.kindName} · {selected.headCount} head
-                  </p>
-                </div>
-                <span className={`status-pill status-pill--${statusTone(selected.status)}`}>
-                  <span className="status-pill__dot" aria-hidden="true" />
-                  {submissionStatus(selected.status)}
-                </span>
-              </div>
-
-              <div className="arrival-device">
-                <span>
-                  <strong>{selected.deviceId}</strong>
-                  <span className="muted">Paired tablet</span>
-                </span>
-                <span>
-                  <strong>{selected.recordedByName ?? 'Unattributed'}</strong>
-                  <span className="muted">Recorded by</span>
-                </span>
-                <span>
-                  <strong>{relativeTime(selected.recordedAt, now)}</strong>
-                  <span className="muted">Recorded on tablet</span>
-                </span>
-              </div>
-
-              <div className="arrival-stats">
-                <Stat label="Received" value={`${selected.headCount} head`} />
-                <Stat label="Limping" value={`${limpingCount} flagged`} />
-                <Stat label="Dead on arrival" value={`${selected.deadCount} dead`} />
-                <Stat
-                  label="Owner live weight"
-                  value={formatWeight(totalWeight, WeightUnit.Kilograms)}
-                />
-              </div>
-
-              {selected.notes ? <p className="arrival-note">{selected.notes}</p> : null}
-
-              <div className="table-wrap">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th className="numeric">#</th>
-                      <th>Tag</th>
-                      <th className="numeric">Live weight</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {selected.animals.map((animal, index) => (
-                      <tr key={`${selected.id}-${index}`}>
-                        <td className="numeric">{index + 1}</td>
-                        <td>{animal.tagNumber ?? `Auto ${String(index + 1).padStart(3, '0')}`}</td>
-                        <td className="numeric">
-                          {formatWeight(animal.liveWeightKg, WeightUnit.Kilograms)}
-                        </td>
-                        <td>
-                          <ConditionMark condition={animal.condition} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {selected.status === 0 ? (
-                canReview ? (
-                  <div className="arrival-actions">
-                    {rejecting ? (
-                      <div className="reject-box">
-                        <label className="field">
-                          <span>Reason for rejection</span>
-                          <textarea
-                            onChange={(event) => setNote(event.target.value)}
-                            rows={3}
-                            value={note}
-                          />
-                        </label>
-                        <div className="reject-box__actions">
-                          <button
-                            className="button button--ghost"
-                            disabled={busy || note.trim() === ''}
-                            onClick={reject}
-                            type="button"
-                          >
-                            <X size={15} aria-hidden="true" />
-                            Confirm rejection
-                          </button>
-                          <button
-                            className="button button--ghost"
-                            onClick={() => {
-                              setRejecting(false)
-                              setNote('')
-                            }}
-                            type="button"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <>
-                        <button
-                          className="button button--primary"
-                          disabled={busy}
-                          onClick={approve}
-                          type="button"
-                        >
-                          <Check size={16} aria-hidden="true" />
-                          Approve arrival
-                        </button>
-                        <button
-                          className="button button--ghost"
-                          disabled={busy}
-                          onClick={() => setRejecting(true)}
-                          type="button"
-                        >
-                          <X size={16} aria-hidden="true" />
-                          Reject arrival
-                        </button>
-                      </>
-                    )}
-                  </div>
-                ) : (
-                  <div className="arrival-reviewed">
-                    <p>The Booking officer reviews and applies pending arrivals.</p>
-                  </div>
-                )
-              ) : (
-                <div className="arrival-reviewed">
-                  <p>
-                    {selected.status === 1
-                      ? `Applied to the batch${selected.appliedAt ? ` · ${relativeTime(selected.appliedAt, now)}` : ''}.`
-                      : 'This arrival was rejected.'}
-                  </p>
-                  {selected.reviewNote ? <p className="muted">{selected.reviewNote}</p> : null}
-                </div>
-              )}
-            </section>
-          ) : null}
-        </div>
-      )}
     </div>
   )
 }
